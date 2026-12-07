@@ -7,6 +7,7 @@ import SkillCheckManager from './SkillCheckManager';
 import DiceRoller from './DiceRoller';
 import CombatTracker from './CombatTracker';
 import SessionManager from './SessionManager';
+import DMCharacterOverview from './DMCharacterOverview';
 import { rollExpression } from '../utils/dice';
 
 const DEFAULT_TOKENS = [
@@ -62,6 +63,7 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
   const npcsDrag = useDraggable({ x: 10, y: 320 });
   const skillDrag = useDraggable({ x: 340, y: 320 });
   const combatDrag = useDraggable({ x: 10, y: 560 });
+  const charDrag = useDraggable({ x: 10, y: 720 });
 
   // Saveable state
   const saveableState = {
@@ -221,6 +223,23 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
                 characters={characters || []}
                 onCharacterHPUpdate={(id, hp) => {
                   // Character HP updated via DB in CharactersPage
+                }}
+              />
+            </div>
+
+            <div
+              ref={charDrag.ref}
+              onMouseDown={charDrag.onMouseDown}
+              className="absolute cursor-move"
+              style={{ left: charDrag.pos.x, top: charDrag.pos.y }}
+            >
+              <DMCharacterOverview
+                characters={characters || []}
+                onHPUpdate={(id, delta) => {
+                  const c = (characters || []).find((ch) => ch.id === id);
+                  if (c) {
+                    // update local state too
+                  }
                 }}
               />
             </div>
