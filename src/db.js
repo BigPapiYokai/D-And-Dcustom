@@ -77,6 +77,23 @@ function initDb(dbDir) {
       created_at    INTEGER NOT NULL,
       updated_at    INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      id            TEXT PRIMARY KEY,
+      campaign_id   TEXT NOT NULL,
+      name          TEXT NOT NULL,
+      created_at    INTEGER NOT NULL,
+      updated_at    INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS session_state (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id    TEXT NOT NULL,
+      key           TEXT NOT NULL,
+      value         TEXT NOT NULL,
+      updated_at    INTEGER NOT NULL,
+      FOREIGN KEY(session_id) REFERENCES sessions(id)
+    );
   `);
 
   return db;

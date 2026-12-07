@@ -41,6 +41,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     invoke('db:notes:create', { campaignId, title, content }),
   dbNotesUpdate: (id, title, content) => invoke('db:notes:update', { id, title, content }),
   dbNotesDelete: (id) => invoke('db:notes:delete', id),
-  dbSessionNotesSave: (campaignId, notes) =>
-    invoke('db:session-notes:save', { campaignId, notes }),
+  // Database: sessions (save/load)
+  dbSessionsList: (campaignId) => invoke('db:sessions:list', campaignId),
+  dbSessionsCreate: (campaignId, name) => invoke('db:sessions:create', { campaignId, name }),
+  dbSessionsSaveState: (sessionId, state) => invoke('db:sessions:save-state', { sessionId, state }),
+  dbSessionsLoadState: (sessionId) => invoke('db:sessions:load-state', sessionId),
+  dbSessionsDelete: (id) => invoke('db:sessions:delete', id),
 });

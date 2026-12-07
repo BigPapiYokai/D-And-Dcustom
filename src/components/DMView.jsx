@@ -5,6 +5,8 @@ import MapGrid from './MapGrid';
 import NPCTracker from './NPCTracker';
 import SkillCheckManager from './SkillCheckManager';
 import DiceRoller from './DiceRoller';
+import CombatTracker from './CombatTracker';
+import SessionManager from './SessionManager';
 import { rollExpression } from '../utils/dice';
 
 const DEFAULT_TOKENS = [
@@ -19,7 +21,6 @@ const DEFAULT_NPCS = [
   { id: 'n2', name: 'Orc', hp: 15, ac: 13 },
 ];
 
-// Simple drag hook for widgets
 function useDraggable(initial) {
   const [pos, setPos] = useState(initial);
   const ref = useRef(null);
@@ -52,12 +53,24 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
   const [npcs, setNpcs] = useState(DEFAULT_NPCS);
   const [tokens, setTokens] = useState(DEFAULT_TOKENS);
   const [fogEnabled, setFogEnabled] = useState(true);
-  const [notes, setNotes] = useState([]);
+  const [sessionNotes, setSessionNotes] = useState([]);
+  const [activeSessionId, setActiveSessionId] = useState(null);
+  const [sessionTab, setSessionTab] = useState(null); // 'save' | 'load' | null
 
-  const statsDrag = useDraggable(widgets.stats);
-  const mapDrag = useDraggable(widgets.map);
-  const npcsDrag = useDraggable(widgets.npcs);
-  const skillDrag = useDraggable(widgets.skill);
+  const statsDrag = useDraggable({ x: 10, y: 10 });
+  const mapDrag = useDraggable({ x: 340, y: 10 });
+  const npcsDrag = useDraggable({ x: 10, y: 320 });
+  const skillDrag = useDraggable({ x: 340, y: 320 });
+  const combatDrag = useDraggable({ x: 10, y: 560 });
+
+  // Saveable state
+  const saveableState = {
+    tokens,
+    npcs,
+    chatHistory,
+    sessionNotes,
+    fogEnabled,
+  };
 
   useEffect(() => {
     const subs = [];
@@ -109,8 +122,30 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
   const handleNPCRemove = (id) => setNpcs((prev) => prev.filter((n) => n.id !== id));
 
   const handleNoteAdd = (title, content) => {
-    // Persisted via DB in CharactersPage for now; here we keep session notes
-    setNotes((prev) => [...prev, { id: crypto.randomUUID(), title, content, ts: Date.now() }]);
+    setSessionNotes((prev) => [...prev, { id: crypto.randomUUID(), title, content, ts: Date.now() }]);
+  };
+
+  const handleNoteDelete = (id) => {
+    setSessionNotes((prev) => prev.filter((n) => n.id !== id));
+  };
+
+  const handleSaveSession = async () => {
+    if (!window.electronAPI) return;
+    const res = await window.electronAPI.dbSessionsCreate(null, `Session ${Date.now()}`);
+    if (res.ok && res.session) {
+      await window.electronAPI.dbSessionsSaveState(res.session.id, saveableState);
+      setActiveSessionId(res.session.id);
+      setSessionTab(null);
+    }
+  };
+
+  const handleLoadSession = async (state) => {
+    if (state.tokens) setTokens(state.tokens);
+    if (state.npcs) setNpcs(state.npcs);
+    if (state.chatHistory) setChatHistory(state.chatHistory);
+    if (state.sessionNotes) setSessionNotes(state.sessionNotes);
+    if (state.fogEnabled !== undefined) setFogEnabled(state.fogEnabled);
+    setSessionTab(null);
   };
 
   return (
@@ -122,18 +157,23 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
             {myName} • Dungeon Master • {players.length} player(s)
           </p>
         </div>
-        <button className="dnd-btn danger px-4" onClick={onLeave}>
-          Leave Session
-        </button>
+        <div className="flex gap-2">
+          <button className="dnd-btn secondary px-4" onClick={() => setSessionTab(sessionTab === 'save' ? null : 'save')}>
+            {sessionTab === 'save' ? 'Close Save' : 'Save Session'}
+          </button>
+          <button className="dnd-btn secondary px-4" onClick={() => setSessionTab(sessionTab === 'load' ? null : 'load')}>
+            {sessionTab === 'load' ? 'Close Load' : 'Load Session'}
+          </button>
+          <button className="dnd-btn danger px-4" onClick={onLeave}>
+            Leave Session
+          </button>
+        </div>
       </header>
 
       <div className="flex-1 overflow-hidden">
-        {/* Left column: draggable widgets (absolute-positioned inside relative aside) */}
-        <aside
-          className="w-80 border-r border-dnd-gold/20 bg-dnd-dark/90 flex flex-col overflow-y-auto relative"
-          style={{ position: 'relative' }}
-        >
-          <div className="p-4 space-y-4 min-h-[600px]">
+        {/* Left column: draggable widgets */}
+        <aside className="w-80 border-r border-dnd-gold/20 bg-dnd-dark/90 flex flex-col overflow-y-auto relative">
+          <div className="p-4 space-y-4 min-h-[700px]">
             <h2 className="font-serif font-bold text-dnd-gold text-lg">DM Controls</h2>
 
             <div
@@ -168,6 +208,23 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
               />
             </div>
 
+            <div
+              ref={combatDrag.ref}
+              onMouseDown={combatDrag.onMouseDown}
+              className="absolute cursor-move"
+              style={{ left: combatDrag.pos.x, top: combatDrag.pos.y }}
+            >
+              <CombatTracker
+                npcs={npcs}
+                onNPCUpdate={handleNPCUpdate}
+                onNPCRemove={handleNPCRemove}
+                characters={characters || []}
+                onCharacterHPUpdate={(id, hp) => {
+                  // Character HP updated via DB in CharactersPage
+                }}
+              />
+            </div>
+
             <div className="absolute cursor-default mt-4 card p-3">
               <span className="label">Fog of War</span>
               <label className="flex items-center gap-2 text-xs mt-2 cursor-pointer">
@@ -195,7 +252,12 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
             className="absolute cursor-move"
             style={{ left: mapDrag.pos.x, top: mapDrag.pos.y }}
           >
-            <MapGrid tokens={tokens} onPrompt={handleMapPrompt} onTokenMove={handleTokenMove} fogEnabled={fogEnabled} />
+            <MapGrid
+              tokens={tokens}
+              onPrompt={handleMapPrompt}
+              onTokenMove={handleTokenMove}
+              fogEnabled={fogEnabled}
+            />
           </div>
 
           {/* Players' shared view */}
@@ -216,7 +278,7 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
         </section>
       </div>
 
-      {/* Bottom: DM description/text box + Notes */}
+      {/* Bottom: DM description + Session Manager */}
       <footer className="border-t border-dnd-gold/20 bg-dnd-dark/80 p-4 flex flex-col gap-3">
         <div className="flex justify-between items-center">
           <span className="text-xs text-dnd-parchment/50 uppercase tracking-widest">
@@ -279,17 +341,40 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
                 +
               </button>
             </div>
-            {notes.length === 0 && (
+            {sessionNotes.length === 0 && (
               <p className="text-dnd-parchment/40 italic text-xs">No notes yet.</p>
             )}
-            {notes.map((n) => (
-              <div key={n.ts} className="mb-2 p-1 rounded bg-dnd-dark/40 border border-dnd-gold/20">
-                <div className="text-xs font-bold text-dnd-gold mb-0.5">{n.title}</div>
-                <div className="text-[10px] text-dnd-parchment/60">{n.content}</div>
+            {sessionNotes.map((n) => (
+              <div key={n.ts} className="mb-2 p-1 rounded bg-dnd-dark/40 border border-dnd-gold/20 flex justify-between items-center">
+                <div>
+                  <div className="text-xs font-bold text-dnd-gold mb-0.5">{n.title}</div>
+                  <div className="text-[10px] text-dnd-parchment/60">{n.content}</div>
+                </div>
+                <button
+                  className="text-[10px] dnd-btn danger px-2 py-1"
+                  onClick={() => handleNoteDelete(n.id)}
+                >
+                  ✕
+                </button>
               </div>
             ))}
           </div>
         </div>
+
+        {/* Save/Load panels */}
+        {sessionTab === 'save' && (
+          <div className="mt-3 card p-3 border-dnd-gold/50 bg-dnd-gold/10">
+            <SessionManager campaign={{ id: 'current', name: 'Current Session' }} myRole="dm" />
+            <div className="mt-2 flex justify-end">
+              <button className="dnd-btn px-4" onClick={handleSaveSession}>Save Current State</button>
+            </div>
+          </div>
+        )}
+        {sessionTab === 'load' && (
+          <div className="mt-3 card p-3 border-dnd-gold/50 bg-dnd-gold/10">
+            <SessionManager campaign={{ id: 'current', name: 'Current Session' }} myRole="dm" onLoadState={handleLoadSession} />
+          </div>
+        )}
       </footer>
     </div>
   );

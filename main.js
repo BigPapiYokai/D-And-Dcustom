@@ -389,3 +389,45 @@ ipcMain.handle('db:session-notes:save', async (_, { campaignId, notes }) => {
   }
   return { ok: true };
 });
+
+// ---- Session Save/Load ----
+ipcMain.handle('db:sessions:list', async (_, campaignId) => {
+  const rows = db.prepare('SELECT * FROM sessions WHERE campaign_id = ? ORDER BY updated_at DESC').all(campaignId);
+  return { ok: true, sessions: rows };
+});
+
+ipcMain.handle('db:sessions:create', async (_, { campaignId, name }) => {
+  const id = uuid();
+  const t = now();
+  db.prepare('INSERT INTO sessions (id, campaign_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+    .run(id, campaignId, name, t, t);
+  return { ok: true, session: { id, campaign_id: campaignId, name, created_at: t, updated_at: t } };
+});
+
+ipcMain.handle('db:sessions:save-state', async (_, { sessionId, state }) => {
+  const t = now();
+  // Clear existing state for this session
+  db.prepare('DELETE FROM session_state WHERE session_id = ?').run(sessionId);
+  const insert = db.prepare('INSERT INTO session_state (session_id, key, value, updated_at) VALUES (?, ?, ?, ?)');
+  for (const [key, value] of Object.entries(state || {})) {
+    insert.run(sessionId, key, JSON.stringify(value), t);
+  }
+  // Update session updated_at
+  db.prepare('UPDATE sessions SET updated_at = ? WHERE id = ?').run(t, sessionId);
+  return { ok: true };
+});
+
+ipcMain.handle('db:sessions:load-state', async (_, sessionId) => {
+  const rows = db.prepare('SELECT key, value FROM session_state WHERE session_id = ?').all(sessionId);
+  const state = {};
+  for (const row of rows) {
+    try { state[row.key] = JSON.parse(row.value); } catch { state[row.key] = row.value; }
+  }
+  return { ok: true, state };
+});
+
+ipcMain.handle('db:sessions:delete', async (_, id) => {
+  db.prepare('DELETE FROM session_state WHERE session_id = ?').run(id);
+  db.prepare('DELETE FROM sessions WHERE id = ?').run(id);
+  return { ok: true };
+});
