@@ -1,0 +1,58 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  margin: 0;
+  background: #1a1712;
+  color: #f5f1e4;
+  font-family: 'Trebuchet MS', sans-serif;
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #2d2b25; }
+::-webkit-scrollbar-thumb { background: #4a453a; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #6e6658; }
+
+button.dnd-btn {
+  @apply bg-dnd-gold text-dnd-dark font-bold uppercase tracking-wider py-2 px-6 rounded shadow-lg hover:bg-yellow-400 transition active:scale-95;
+}
+button.dnd-btn.secondary {
+  @apply bg-transparent border-2 border-dnd-gold text-dnd-gold hover:bg-dnd-gold hover:text-dnd-dark;
+}
+button.dnd-btn.danger {
+  @apply bg-dnd-red text-white border border-transparent hover:bg-red-700;
+}
+button.dnd-btn:disabled {
+  @apply opacity-50 cursor-not-allowed;
+}
+
+.card {
+  @apply bg-dnd-dark/60 border border-dnd-gold/30 rounded-lg p-4 shadow-xl;
+}
+
+input.dnd-input {
+  @apply bg-dnd-dark border border-dnd-gold/40 text-dnd-parchment rounded px-3 py-2 focus:outline-none focus:border-dnd-gold;
+}
+
+.label {
+  @apply text-xs uppercase tracking-widest text-dnd-gold/80 font-bold mb-1 block;
+}
+
+.dice-roll {
+  display: inline-block;
+  min-width: 44px;
+  height: 44px;
+  line-height: 44px;
+  text-align: center;
+  border-radius: 6px;
+  font-weight: 900;
+  font-size: 1.25rem;
+  margin: 2px;
+  box-shadow: 0 2px 0 rgba(0,0,0,0.4);
+}
+.dice-roll.d20 { background: #e8e0c8; color: #1a1712; border: 2px solid #c9a227; }
+.dice-roll.ok { background: #2f6b3a; color: #fff; border-color: #5aa96e; }
+.dice-roll.fail { background: #8b1f1f; color: #fff; border-color: #a83636; }
