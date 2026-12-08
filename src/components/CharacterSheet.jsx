@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
 import { abilityModifier, SKILL_ABILITY, SKILL_LIST } from '../utils/dice';
+import DeathSaves from './DeathSaves';
+import ConditionsTracker from './ConditionsTracker';
+import SpellTracker from './SpellTracker';
 
 export default function CharacterSheet({ character, onUpdate, onDelete, equipment, onEquipmentChange, onDeleteEquipment }) {
   const [editing, setEditing] = useState(false);
@@ -250,6 +253,13 @@ export default function CharacterSheet({ character, onUpdate, onDelete, equipmen
             </div>
           ))}
         </div>
+      </div>
+
+      {/* Death Saves, Conditions, Spells */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
+        <DeathSaves character={form} onUpdate={(data) => onUpdate(form.id, data)} />
+        <ConditionsTracker character={form} onUpdate={(data) => onUpdate(form.id, data)} />
+        <SpellTracker character={form} onUpdate={(data) => onUpdate(form.id, data)} />
       </div>
     </div>
   );

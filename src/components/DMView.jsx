@@ -9,6 +9,7 @@ import CombatTracker from './CombatTracker';
 import SessionManager from './SessionManager';
 import DMCharacterOverview from './DMCharacterOverview';
 import Handouts from './Handouts';
+import LightSources from './LightSources';
 import { rollExpression } from '../utils/dice';
 
 const DEFAULT_TOKENS = [
@@ -70,6 +71,7 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
   const combatDrag = useDraggable({ x: 10, y: 560 });
   const charDrag = useDraggable({ x: 10, y: 720 });
   const handoutsDrag = useDraggable({ x: 10, y: 880 });
+  const lightDrag = useDraggable({ x: 10, y: 1040 });
 
   const activePage = mapPages.find((p) => p.id === activePageId) || mapPages[0];
 
@@ -338,6 +340,23 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
                 />
                 {fogEnabled ? 'Fog Enabled' : 'Fog Disabled'}
               </label>
+            </div>
+
+            <div
+              ref={lightDrag.ref}
+              onMouseDown={lightDrag.onMouseDown}
+              className="absolute cursor-move mt-4"
+              style={{ left: lightDrag.pos.x, top: lightDrag.pos.y }}
+            >
+              <LightSources tokens={activePage.tokens} onUpdate={(id, data) => {
+                setMapPages((pages) =>
+                  pages.map((p) =>
+                    p.id === activePageId
+                      ? { ...p, tokens: p.tokens.map((t) => (t.id === id ? { ...t, ...data } : t)) }
+                      : p
+                  )
+                );
+              }} />
             </div>
           </div>
         </aside>

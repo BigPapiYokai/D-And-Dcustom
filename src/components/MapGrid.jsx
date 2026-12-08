@@ -229,6 +229,29 @@ export default function MapGrid({
           </div>
         )}
 
+        {/* Light sources - reveal fog */}
+        {fogEnabled && tokens.filter((t) => t.light?.enabled).map((t) => {
+          const light = t.light;
+          const bright = light.bright || 20;
+          const dim = light.dim || 40;
+          const color = light.color || '#ffaa00';
+          return (
+            <div
+              key={`light-${t.id}`}
+              className="absolute rounded-full pointer-events-none"
+              style={{
+                left: t.x * CELL - (dim * CELL - CELL) / 2,
+                top: t.y * CELL - (dim * CELL - CELL) / 2,
+                width: dim * CELL,
+                height: dim * CELL,
+                backgroundImage: `radial-gradient(circle, ${color}33 0%, ${color}1a ${(bright/dim)*100}%, transparent 100%)`,
+                zIndex: 3,
+                mixBlendMode: 'screen',
+              }}
+            />
+          );
+        })}
+
         {/* Drawn walls */}
         {Array.from(drawnWalls).map((key) => {
           const [x, y] = key.split(',').map(Number);
