@@ -8,6 +8,7 @@ import DiceRoller from './DiceRoller';
 import CombatTracker from './CombatTracker';
 import SessionManager from './SessionManager';
 import DMCharacterOverview from './DMCharacterOverview';
+import Handouts from './Handouts';
 import { rollExpression } from '../utils/dice';
 
 const DEFAULT_TOKENS = [
@@ -52,7 +53,10 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
   const [chat, setChat] = useState('');
   const [chatHistory, setChatHistory] = useState([]);
   const [npcs, setNpcs] = useState(DEFAULT_NPCS);
-  const [tokens, setTokens] = useState(DEFAULT_TOKENS);
+  const [mapPages, setMapPages] = useState([
+    { id: 'p1', name: 'Dungeon Entrance', tokens: [...DEFAULT_TOKENS], walls: new Set(), fog: true },
+  ]);
+  const [activePageId, setActivePageId] = useState('p1');
   const [fogEnabled, setFogEnabled] = useState(true);
   const [drawnWalls, setDrawnWalls] = useState(new Set());
   const [sessionNotes, setSessionNotes] = useState([]);
@@ -65,15 +69,25 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
   const skillDrag = useDraggable({ x: 340, y: 320 });
   const combatDrag = useDraggable({ x: 10, y: 560 });
   const charDrag = useDraggable({ x: 10, y: 720 });
+  const handoutsDrag = useDraggable({ x: 10, y: 880 });
+
+  const activePage = mapPages.find((p) => p.id === activePageId) || mapPages[0];
 
   // Saveable state
   const saveableState = {
-    tokens,
+    tokens: activePage.tokens,
     npcs,
     chatHistory,
     sessionNotes,
-    fogEnabled,
+    fogEnabled: activePage.fog,
+    walls: activePage.walls,
   };
+
+  useEffect(() => {
+    setFogEnabled(activePage.fog);
+    setDrawnWalls(activePage.walls);
+    setTokens(activePage.tokens);
+  }, [activePageId]);
 
   useEffect(() => {
     const subs = [];
@@ -116,12 +130,21 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
   };
 
   const handleTokenMove = (tokenId, x, y) => {
-    setTokens((prev) => prev.map((t) => (t.id === tokenId ? { ...t, x, y } : t)));
+    setMapPages((prev) =>
+      prev.map((p) =>
+        p.id === activePageId
+          ? { ...p, tokens: p.tokens.map((t) => (t.id === tokenId ? { ...t, x, y } : t)) }
+          : p
+      )
+    );
   };
 
   const handleFogToggle = () => {
     setFogEnabled((prev) => {
       const next = !prev;
+      setMapPages((pages) =>
+        pages.map((p) => (p.id === activePageId ? { ...p, fog: next } : p))
+      );
       emit('map:fog', { fogEnabled: next });
       return next;
     });
@@ -129,8 +152,8 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
 
   // Broadcast token positions and fog state to players
   useEffect(() => {
-    emit('map:tokens', { tokens, fogEnabled });
-  }, [tokens, fogEnabled]);
+    emit('map:tokens', { tokens: activePage.tokens, fogEnabled: activePage.fog });
+  }, [activePage.tokens, activePage.fog]);
 
   const handleNPCAdd = (npc) => setNpcs((prev) => [...prev, npc]);
   const handleNPCUpdate = (id, changes) =>
@@ -185,6 +208,43 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
           </button>
         </div>
       </header>
+
+      {/* Map page selector */}
+      <div className="bg-dnd-dark/60 border-b border-dnd-gold/20 px-4 py-2 flex items-center gap-2 overflow-x-auto">
+        <span className="text-xs text-dnd-parchment/50 uppercase tracking-widest">Pages:</span>
+        {mapPages.map((p) => (
+          <button
+            key={p.id}
+            onClick={() => setActivePageId(p.id)}
+            className={`px-3 py-1 rounded text-xs font-bold border transition ${
+              activePageId === p.id
+                ? 'bg-dnd-gold text-dnd-dark border-dnd-gold'
+                : 'bg-transparent border-dnd-gold/30 text-dnd-parchment/60 hover:border-dnd-gold/50'
+            }`}
+          >
+            {p.name}
+          </button>
+        ))}
+        <button
+          onClick={() => {
+            const name = prompt('New page name');
+            if (name) {
+              const newPage = {
+                id: crypto.randomUUID(),
+                name,
+                tokens: [],
+                walls: new Set(),
+                fog: true,
+              };
+              setMapPages((prev) => [...prev, newPage]);
+              setActivePageId(newPage.id);
+            }
+          }}
+          className="text-xs dnd-btn secondary px-2 py-1"
+        >
+          +
+        </button>
+      </div>
 
       <div className="flex-1 overflow-hidden">
         {/* Left column: draggable widgets */}
@@ -258,6 +318,15 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
               />
             </div>
 
+            <div
+              ref={handoutsDrag.ref}
+              onMouseDown={handoutsDrag.onMouseDown}
+              className="absolute cursor-move"
+              style={{ left: handoutsDrag.pos.x, top: handoutsDrag.pos.y }}
+            >
+              <Handouts campaign={{ id: 'current', name: 'Current Session' }} myRole="dm" />
+            </div>
+
             <div className="absolute cursor-default mt-4 card p-3">
               <span className="label">Fog of War</span>
               <label className="flex items-center gap-2 text-xs mt-2 cursor-pointer">
@@ -286,12 +355,16 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
             style={{ left: mapDrag.pos.x, top: mapDrag.pos.y }}
           >
             <MapGrid
-              tokens={tokens}
+              tokens={activePage.tokens}
               onPrompt={handleMapPrompt}
               onTokenMove={handleTokenMove}
-              fogEnabled={fogEnabled}
-              drawnWalls={drawnWalls}
-              setDrawnWalls={setDrawnWalls}
+              fogEnabled={activePage.fog}
+              drawnWalls={activePage.walls}
+              setDrawnWalls={(walls) =>
+                setMapPages((pages) =>
+                  pages.map((p) => (p.id === activePageId ? { ...p, walls } : p))
+                )
+              }
             />
           </div>
 

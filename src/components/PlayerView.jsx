@@ -4,6 +4,7 @@ import { SKILL_ABILITY } from '../utils/dice';
 import CharacterSheet from './CharacterSheet';
 import PlayerChat from './PlayerChat';
 import PlayerMapView from './PlayerMapView';
+import MacroBar from './MacroBar';
 
 export default function PlayerView({ players, dmId, me, myName, character, onLeave }) {
   const mePlayer = players.find((p) => p.id === me);
@@ -88,6 +89,19 @@ export default function PlayerView({ players, dmId, me, myName, character, onLea
     setSkillCheck(null);
   };
 
+  const handleRollMacro = (macro) => {
+    const d20 = Math.floor(Math.random() * 20) + 1;
+    const match = macro.expression.match(/[+-]\d+$/);
+    const flat = match ? parseInt(match[0]) : 0;
+    const total = d20 + flat;
+    emit('dice:roll', {
+      expression: macro.expression,
+      total,
+      rolls: [{ type: 'dice', count: 1, sides: 20, rolls: [d20], sign: 1, total: d20 }, { type: 'flat', value: flat, sign: 1 }],
+      characterId: character ? character.id : null,
+    });
+  };
+
   return (
     <div className="flex-1 bg-dnd-dark text-dnd-parchment flex flex-col overflow-hidden">
       <header className="border-b border-dnd-gold/20 bg-dnd-dark/90 p-4 flex justify-between items-center">
@@ -160,6 +174,13 @@ export default function PlayerView({ players, dmId, me, myName, character, onLea
         <div className="relative z-10 mt-4 card max-w-xl mx-auto">
           <PlayerMapView tokens={mapTokens} />
         </div>
+
+        {/* Macros */}
+        {character && (
+          <div className="relative z-10 mt-4 card max-w-lg mx-auto">
+            <MacroBar character={character} onRollMacro={handleRollMacro} />
+          </div>
+        )}
 
         {/* Recent dice rolls */}
         <div className="relative z-10 mt-4 card">

@@ -274,6 +274,27 @@ export default function MapGrid({
               >
                 {t.label}
               </div>
+              {/* HP bar under token */}
+              {t.hp_cur !== undefined && (
+                <div
+                  className="absolute bottom-0 left-0 w-full h-1 flex overflow-hidden"
+                  style={{
+                    left: 0,
+                    bottom: -4,
+                    width: CELL,
+                    height: 4,
+                  }}
+                >
+                  <div
+                    className="h-full"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, (t.hp_cur / (t.hp_max || 10)) * 100))}%`,
+                      backgroundColor:
+                        (t.hp_cur / (t.hp_max || 10)) > 0.6 ? '#2f6b3a' : (t.hp_cur / (t.hp_max || 10)) > 0.3 ? '#c9a227' : '#8b1f1f',
+                    }}
+                  />
+                </div>
+              )}
               {/* Vision radius indicator */}
               {fogEnabled && selectedToken?.id === t.id && (
                 <div
