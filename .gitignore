@@ -32,6 +32,10 @@ yarn-error.log*
 # Data (SQLite DB - generated at runtime)
 data/
 
+# Icon generation script
+generate-icons.js
+build/
+
 # Electron cache
 .cache/
 
