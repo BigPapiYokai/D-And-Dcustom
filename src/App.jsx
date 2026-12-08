@@ -89,6 +89,29 @@ export default function App() {
     return () => window.removeEventListener('dnd:skill-roll', handleSkillRoll);
   }, []);
 
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      // Only handle when an input isn't focused
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+
+      if (e.key === ' ' || e.key === 'Spacebar') {
+        e.preventDefault();
+        // Next turn in combat - handled via DMView
+        window.dispatchEvent(new CustomEvent('dnd:next-turn'));
+      }
+      if (e.key === 'Escape') {
+        window.dispatchEvent(new CustomEvent('dnd:clear-selection'));
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('dnd:roll-initiative'));
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   useEffect(() => {
     if (name.trim()) localStorage.setItem('dnd:name', name.trim());
   }, [name]);

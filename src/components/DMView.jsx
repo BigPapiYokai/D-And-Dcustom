@@ -10,6 +10,7 @@ import SessionManager from './SessionManager';
 import DMCharacterOverview from './DMCharacterOverview';
 import Handouts from './Handouts';
 import LightSources from './LightSources';
+import MeasureTool from './MeasureTool';
 import { rollExpression } from '../utils/dice';
 
 const DEFAULT_TOKENS = [
@@ -55,7 +56,7 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
   const [chatHistory, setChatHistory] = useState([]);
   const [npcs, setNpcs] = useState(DEFAULT_NPCS);
   const [mapPages, setMapPages] = useState([
-    { id: 'p1', name: 'Dungeon Entrance', tokens: [...DEFAULT_TOKENS], walls: new Set(), fog: true },
+    { id: 'p1', name: 'Dungeon Entrance', tokens: [...DEFAULT_TOKENS], walls: new Set(), fog: true, background: '' },
   ]);
   const [activePageId, setActivePageId] = useState('p1');
   const [fogEnabled, setFogEnabled] = useState(true);
@@ -72,6 +73,7 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
   const charDrag = useDraggable({ x: 10, y: 720 });
   const handoutsDrag = useDraggable({ x: 10, y: 880 });
   const lightDrag = useDraggable({ x: 10, y: 1040 });
+  const measureDrag = useDraggable({ x: 10, y: 1200 });
 
   const activePage = mapPages.find((p) => p.id === activePageId) || mapPages[0];
 
@@ -237,6 +239,7 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
                 tokens: [],
                 walls: new Set(),
                 fog: true,
+                background: '',
               };
               setMapPages((prev) => [...prev, newPage]);
               setActivePageId(newPage.id);
@@ -246,6 +249,18 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
         >
           +
         </button>
+        <div className="flex-1"></div>
+        <input
+          className="dnd-input text-xs w-48"
+          placeholder="Map background image URL"
+          value={activePage.background || ''}
+          onChange={(e) => {
+            const val = e.target.value;
+            setMapPages((pages) =>
+              pages.map((p) => (p.id === activePageId ? { ...p, background: val } : p))
+            );
+          }}
+        />
       </div>
 
       <div className="flex-1 overflow-hidden">
@@ -358,6 +373,15 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
                 );
               }} />
             </div>
+
+            <div
+              ref={measureDrag.ref}
+              onMouseDown={measureDrag.onMouseDown}
+              className="absolute cursor-move mt-4"
+              style={{ left: measureDrag.pos.x, top: measureDrag.pos.y }}
+            >
+              <MeasureTool />
+            </div>
           </div>
         </aside>
 
@@ -378,6 +402,7 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
               onPrompt={handleMapPrompt}
               onTokenMove={handleTokenMove}
               fogEnabled={activePage.fog}
+              background={activePage.background}
               drawnWalls={activePage.walls}
               setDrawnWalls={(walls) =>
                 setMapPages((pages) =>

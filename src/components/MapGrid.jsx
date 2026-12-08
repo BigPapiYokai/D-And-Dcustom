@@ -8,6 +8,7 @@ export default function MapGrid({
   onPrompt,
   onTokenMove,
   fogEnabled,
+  background,
   onDraw,
   drawnWalls,
   setDrawnWalls,
@@ -203,8 +204,12 @@ export default function MapGrid({
         style={{
           width: GRID_SIZE * CELL,
           height: GRID_SIZE * CELL,
-          backgroundImage: `linear-gradient(#d4c0a3 1px, transparent 1px), linear-gradient(90deg, #d4c0a3 1px, transparent 1px)`,
-          backgroundSize: `${CELL}px ${CELL}px`,
+          backgroundImage: background
+            ? `url(${background}), linear-gradient(#d4c0a3 1px, transparent 1px), linear-gradient(90deg, #d4c0a3 1px, transparent 1px)`
+            : `linear-gradient(#d4c0a3 1px, transparent 1px), linear-gradient(90deg, #d4c0a3 1px, transparent 1px)`,
+          backgroundSize: background ? 'cover, 40px 40px, 40px 40px' : '40px 40px, 40px 40px',
+          backgroundPosition: background ? 'center' : '',
+          backgroundRepeat: background ? 'no-repeat' : '',
         }}
       >
         {/* Fog overlay */}
@@ -291,11 +296,22 @@ export default function MapGrid({
               }}
             >
               <div
-                className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold shadow-lg border-2 ${
+                className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold shadow-lg border-2 overflow-hidden relative ${
                   selectedToken?.id === t.id ? 'ring-2 ring-dnd-gold' : ''
                 } ${t.type === 'player' ? 'bg-dnd-blue text-white border-dnd-blue' : 'bg-dnd-red text-white border-dnd-red'}`}
               >
-                {t.label}
+                {t.image ? (
+                  <img
+                    src={t.image}
+                    alt={t.label}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.target.style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  t.label
+                )}
               </div>
               {/* HP bar under token */}
               {t.hp_cur !== undefined && (

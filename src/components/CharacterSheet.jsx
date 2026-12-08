@@ -257,6 +257,41 @@ export default function CharacterSheet({ character, onUpdate, onDelete, equipmen
 
       {/* Death Saves, Conditions, Spells */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
+        <div className="card p-3">
+          <span className="label">Rest</span>
+          <div className="flex gap-2">
+            <button
+              className="dnd-btn secondary w-full text-xs py-1.5"
+              onClick={() => onUpdate(form.id, {
+                hp_cur: form.hp_max,
+                death_saves: { successes: 0, failures: 0 },
+                spells: form.spells?.map((s) => ({
+                  ...s,
+                  slots_cur: s.slots_max,
+                })) || [],
+              })}
+            >
+              Short Rest
+            </button>
+            <button
+              className="dnd-btn w-full text-xs py-1.5"
+              onClick={() => onUpdate(form.id, {
+                hp_cur: form.hp_max,
+                death_saves: { successes: 0, failures: 0 },
+                spells: form.spells?.map((s) => ({
+                  ...s,
+                  slots_cur: s.slots_max,
+                })) || [],
+                conditions: [],
+              })}
+            >
+              Long Rest
+            </button>
+          </div>
+          <p className="text-[10px] text-dnd-parchment/50 mt-2 italic text-center">
+            Restores HP, spell slots, death saves
+          </p>
+        </div>
         <DeathSaves character={form} onUpdate={(data) => onUpdate(form.id, data)} />
         <ConditionsTracker character={form} onUpdate={(data) => onUpdate(form.id, data)} />
         <SpellTracker character={form} onUpdate={(data) => onUpdate(form.id, data)} />
