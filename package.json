@@ -40,12 +40,16 @@
     ],
     "win": {
       "target": "nsis",
-      "icon": "build/icon-256.png"
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "shortcutName": "D&DCustom"
     }
   },
   "devDependencies": {
