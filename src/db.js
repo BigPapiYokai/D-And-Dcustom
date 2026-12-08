@@ -5,12 +5,24 @@ const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
 
-// Store data next to the executable so it survives reinstalls/updates of the app folder.
+// Store data in Electron's userData folder (writable, survives updates).
 function userDataDir() {
-  // Prefer Electron's app.getPath('userData') when called from main.js;
-  // fall back to a local folder if required.
+  // Allow override via env var (useful for testing).
   const env = process.env.DND_DATA_DIR;
   if (env) return env;
+
+  // In Electron main process, use app.getPath('userData').
+  // This returns a writable folder like %APPDATA%\DnDCustom on Windows.
+  try {
+    const { app } = require('electron');
+    if (app && typeof app.getPath === 'function') {
+      return app.getPath('userData');
+    }
+  } catch (_) {
+    // Not in Electron main process (e.g., tests), fall back.
+  }
+
+  // Fallback: local data folder (dev mode).
   return path.join(__dirname, 'data');
 }
 
