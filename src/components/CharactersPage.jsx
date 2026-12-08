@@ -17,7 +17,7 @@ export default function CharactersPage({
   const [newChar, setNewChar] = useState({
     name: '', player_name: '', race: '', class: 'Fighter', level: 1,
     str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10,
-    hp_max: 10, hp_cur: 10, ac: 10,
+    hp_max: 10, hp_cur: 10, ac: 10, xp: 0,
   });
   const [creating, setCreating] = useState(false);
 
@@ -39,7 +39,7 @@ export default function CharactersPage({
     setNewChar({
       name: '', player_name: '', race: '', class: 'Fighter', level: 1,
       str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10,
-      hp_max: 10, hp_cur: 10, ac: 10,
+      hp_max: 10, hp_cur: 10, ac: 10, xp: 0,
     });
     setCreating(false);
   };
@@ -150,7 +150,7 @@ export default function CharactersPage({
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-3 gap-1">
+              <div className="grid grid-cols-4 gap-1">
                 <div className="flex flex-col items-center">
                   <label className="text-[10px] text-dnd-gold/60 uppercase mb-0.5">HP Max</label>
                   <input
@@ -176,6 +176,14 @@ export default function CharactersPage({
                     className="dnd-input text-center text-xs"
                     value={newChar.level}
                     onChange={(e) => setNewChar({ ...newChar, level: Math.max(1, parseInt(e.target.value) || 1) })}
+                  />
+                </div>
+                <div className="flex flex-col items-center">
+                  <label className="text-[10px] text-dnd-gold/60 uppercase mb-0.5">XP</label>
+                  <input
+                    className="dnd-input text-center text-xs"
+                    value={newChar.xp || 0}
+                    onChange={(e) => setNewChar({ ...newChar, xp: Math.max(0, parseInt(e.target.value) || 0) })}
                   />
                 </div>
               </div>

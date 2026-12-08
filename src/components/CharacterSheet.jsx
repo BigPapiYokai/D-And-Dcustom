@@ -110,11 +110,12 @@ export default function CharacterSheet({ character, onUpdate, onDelete, equipmen
       </div>
 
       {/* Combat stats */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-5 gap-3">
         {[
           { label: 'HP', value: `${form.hp_cur} / ${form.hp_max}`, key: 'hp' },
           { label: 'AC', value: form.ac, key: 'ac' },
           { label: 'Prof.', value: form.proficiency, key: 'prof' },
+          { label: 'XP', value: form.xp || 0, key: 'xp' },
           { label: 'Inspiration', value: '☆'.repeat(form.inspiration || 0) || '—', key: 'insp' },
         ].map(({ label, value, key }) => (
           <div key={key} className="p-3 rounded border border-dnd-gold/30 bg-black/20 text-center">

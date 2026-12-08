@@ -54,6 +54,7 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
   const [npcs, setNpcs] = useState(DEFAULT_NPCS);
   const [tokens, setTokens] = useState(DEFAULT_TOKENS);
   const [fogEnabled, setFogEnabled] = useState(true);
+  const [drawnWalls, setDrawnWalls] = useState(new Set());
   const [sessionNotes, setSessionNotes] = useState([]);
   const [activeSessionId, setActiveSessionId] = useState(null);
   const [sessionTab, setSessionTab] = useState(null); // 'save' | 'load' | null
@@ -117,6 +118,19 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
   const handleTokenMove = (tokenId, x, y) => {
     setTokens((prev) => prev.map((t) => (t.id === tokenId ? { ...t, x, y } : t)));
   };
+
+  const handleFogToggle = () => {
+    setFogEnabled((prev) => {
+      const next = !prev;
+      emit('map:fog', { fogEnabled: next });
+      return next;
+    });
+  };
+
+  // Broadcast token positions and fog state to players
+  useEffect(() => {
+    emit('map:tokens', { tokens, fogEnabled });
+  }, [tokens, fogEnabled]);
 
   const handleNPCAdd = (npc) => setNpcs((prev) => [...prev, npc]);
   const handleNPCUpdate = (id, changes) =>
@@ -251,7 +265,7 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
                   type="checkbox"
                   className="form-checkbox text-dnd-gold"
                   checked={fogEnabled}
-                  onChange={(e) => setFogEnabled(e.target.checked)}
+                  onChange={handleFogToggle}
                 />
                 {fogEnabled ? 'Fog Enabled' : 'Fog Disabled'}
               </label>
@@ -276,6 +290,8 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
               onPrompt={handleMapPrompt}
               onTokenMove={handleTokenMove}
               fogEnabled={fogEnabled}
+              drawnWalls={drawnWalls}
+              setDrawnWalls={setDrawnWalls}
             />
           </div>
 

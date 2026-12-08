@@ -2,12 +2,16 @@ import { useState, useEffect } from 'react';
 import { on, emit } from '../services/socket';
 import { SKILL_ABILITY } from '../utils/dice';
 import CharacterSheet from './CharacterSheet';
+import PlayerChat from './PlayerChat';
+import PlayerMapView from './PlayerMapView';
 
 export default function PlayerView({ players, dmId, me, myName, character, onLeave }) {
   const mePlayer = players.find((p) => p.id === me);
   const [skillCheck, setSkillCheck] = useState(null); // active check popup
   const [chatHistory, setChatHistory] = useState([]);
   const [diceResults, setDiceResults] = useState([]);
+  const [mapTokens, setMapTokens] = useState([]);
+  const [mapFog, setMapFog] = useState(true);
 
   useEffect(() => {
     const subs = [];
@@ -52,6 +56,14 @@ export default function PlayerView({ players, dmId, me, myName, character, onLea
             ts,
           },
         ]);
+      })
+    );
+
+    // Map state from DM
+    subs.push(
+      on('map:tokens', ({ tokens, fogEnabled }) => {
+        setMapTokens(tokens);
+        setMapFog(fogEnabled);
       })
     );
 
@@ -138,6 +150,16 @@ export default function PlayerView({ players, dmId, me, myName, character, onLea
             />
           </div>
         )}
+
+        {/* Player Chat */}
+        <div className="relative z-10 mt-4 card max-w-lg mx-auto">
+          <PlayerChat players={players} me={me} myName={name} />
+        </div>
+
+        {/* Player Map (revealed only) */}
+        <div className="relative z-10 mt-4 card max-w-xl mx-auto">
+          <PlayerMapView tokens={mapTokens} />
+        </div>
 
         {/* Recent dice rolls */}
         <div className="relative z-10 mt-4 card">
