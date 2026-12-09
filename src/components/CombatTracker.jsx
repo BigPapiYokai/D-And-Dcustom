@@ -8,8 +8,17 @@ export default function CombatTracker({ npcs, onNPCUpdate, onNPCRemove, characte
   const [adding, setAdding] = useState(false);
 
   const combatants = initiative.map((c) => {
-    if (c.type === 'npc') return npcs.find((n) => n.id === c.id) || c;
-    return characters.find((ch) => ch.id === c.id) || c;
+    // Merge live NPC/character data with the initiative entry so `init`
+    // and `type` from the entry survive (live objects don't carry them).
+    if (c.type === 'npc') {
+      const live = npcs.find((n) => n.id === c.id);
+      return live ? { ...live, init: c.init, type: 'npc' } : c;
+    }
+    if (c.type === 'character') {
+      const live = characters.find((ch) => ch.id === c.id);
+      return live ? { ...live, init: c.init, type: 'character' } : c;
+    }
+    return c;
   });
 
   const handleAdd = () => {
@@ -18,7 +27,8 @@ export default function CombatTracker({ npcs, onNPCUpdate, onNPCRemove, characte
       id: crypto.randomUUID(),
       name: newName,
       init: parseInt(newInit) || 0,
-      hp: 0,
+      hp: 10,
+      hp_max: 10,
       ac: 10,
       type: 'custom',
     };
@@ -34,6 +44,7 @@ export default function CombatTracker({ npcs, onNPCUpdate, onNPCRemove, characte
       name: npc.name,
       init: Math.floor(Math.random() * 20) + 1,
       hp: npc.hp,
+      hp_max: npc.maxHp || npc.ac_max || npc.hp || 10,
       ac: npc.ac,
       type: 'npc',
     };
@@ -170,16 +181,18 @@ export default function CombatTracker({ npcs, onNPCUpdate, onNPCRemove, characte
                 </span>
                 <div className="flex gap-1">
                   <button
+                    title="Damage: -1 HP"
                     className="text-[10px] dnd-btn secondary px-2 py-0.5"
                     onClick={() => handleHPChange(c.id, -1)}
                   >
-                    -
+                    −1
                   </button>
                   <button
+                    title="Heal: +1 HP"
                     className="text-[10px] dnd-btn secondary px-2 py-0.5"
                     onClick={() => handleHPChange(c.id, 1)}
                   >
-                    +
+                    +1
                   </button>
                   <button
                     className="text-[10px] dnd-btn danger px-2 py-0.5"

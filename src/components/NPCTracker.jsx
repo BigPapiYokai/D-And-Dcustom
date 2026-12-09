@@ -25,21 +25,28 @@ export default function NPCTracker({ npcs, onUpdate, onAdd, onRemove }) {
 
   const handleAdd = () => {
     if (!name.trim()) return;
+    const hpVal = parseInt(hp) || 0;
     onAdd({
       id: crypto.randomUUID(),
-      name,
-      hp: parseInt(hp) || 0,
+      name: name.trim(),
+      hp: hpVal,
+      maxHp: hpVal,
       ac: parseInt(ac) || 10,
     });
     setName('');
     setHp('');
     setAc('');
+    setEditingId(null); // close the form so the new row is visible
   };
 
   const handleSave = () => {
+    const existing = npcs.find((x) => x.id === editingId);
+    const hpVal = parseInt(editHp) || 0;
     onUpdate(editingId, {
-      name: editName,
-      hp: parseInt(editHp) || 0,
+      name: editName.trim() || existing?.name || 'NPC',
+      hp: hpVal,
+      // Max HP never drops below current HP when editing.
+      maxHp: Math.max(existing?.maxHp || 0, hpVal),
       ac: parseInt(editAc) || 10,
     });
     setEditingId(null);
@@ -60,7 +67,7 @@ export default function NPCTracker({ npcs, onUpdate, onAdd, onRemove }) {
       {editingId === 'new' ? (
         <div className="p-3 space-y-2">
           <input
-            className="dnd-input"
+            className="dnd-input w-full"
             placeholder="Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -86,38 +93,38 @@ export default function NPCTracker({ npcs, onUpdate, onAdd, onRemove }) {
       ) : editingId ? (
         <div className="p-3 space-y-2">
           <input
-            className="dnd-input"
+            className="dnd-input w-full"
             placeholder="Name"
             value={editName}
             onChange={(e) => setEditName(e.target.value)}
           />
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <input
-              className="dnd-input text-center"
+              className="dnd-input w-full text-center"
               placeholder="HP"
               value={editHp}
               onChange={(e) => setEditHp(e.target.value)}
             />
             <input
-              className="dnd-input text-center"
+              className="dnd-input w-full text-center"
               placeholder="AC"
               value={editAc}
               onChange={(e) => setEditAc(e.target.value)}
             />
-            <div className="flex justify-end gap-2">
-              <button className="text-xs dnd-btn secondary px-3 py-1.5" onClick={() => setEditingId(null)}>
-                Cancel
-              </button>
-              <button className="text-xs dnd-btn px-3 py-1.5" onClick={handleSave}>
-                Save
-              </button>
-              <button className="text-xs dnd-btn danger px-3 py-1.5" onClick={() => {
-                onRemove(editingId);
-                setEditingId(null);
-              }}>
-                Delete
-              </button>
-            </div>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2 pt-1">
+            <button className="text-xs dnd-btn secondary px-3 py-1.5" onClick={() => setEditingId(null)}>
+              Cancel
+            </button>
+            <button className="text-xs dnd-btn px-3 py-1.5" onClick={handleSave}>
+              Save
+            </button>
+            <button className="text-xs dnd-btn danger px-3 py-1.5" onClick={() => {
+              onRemove(editingId);
+              setEditingId(null);
+            }}>
+              Delete
+            </button>
           </div>
         </div>
       ) : (
@@ -126,57 +133,67 @@ export default function NPCTracker({ npcs, onUpdate, onAdd, onRemove }) {
             <p className="text-xs text-dnd-parchment/50 italic text-center py-2">No NPCs tracked.</p>
           )}
           {npcs.map((n) => {
-            const hpPct = (n.hp / (n.ac_max || 10)) * 100;
+            const maxHp = n.maxHp || n.ac_max || n.hp || 1;
+            const hpPct = Math.max(0, Math.min(100, (n.hp / maxHp) * 100));
             return (
               <div
                 key={n.id}
-                className="p-2 rounded border border-dnd-gold/20 bg-black/20 hover:border-dnd-gold/50 transition flex items-center justify-between group"
+                className="p-2 rounded border border-dnd-gold/20 bg-black/20 hover:border-dnd-gold/50 transition flex flex-wrap items-center justify-between gap-2 group"
               >
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      className="form-checkbox text-dnd-gold"
-                      defaultChecked={false}
-                    />
-                    <span className={`font-medium ${n.hp <= 0 ? 'text-dnd-red line-through' : 'text-dnd-parchment'}`}>
-                      {n.name}
-                    </span>
-                  </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    title="Mark defeated (HP 0) / revive"
+                    className="form-checkbox text-dnd-gold"
+                    checked={n.hp <= 0}
+                    onChange={(e) =>
+                      onUpdate(n.id, { hp: e.target.checked ? 0 : maxHp })
+                    }
+                  />
+                  <span className={`font-medium ${n.hp <= 0 ? 'text-dnd-red line-through' : 'text-dnd-parchment'}`}>
+                    {n.name}
+                  </span>
                   <span className="text-[10px] text-dnd-parchment/50">
-                    AC {n.ac} • {n.hp} HP
+                    AC {n.ac}
+                  </span>
+                  <span className={`text-xs font-bold ${n.hp <= 0 ? 'text-dnd-red' : 'text-dnd-gold'}`}>
+                    {n.hp}/{maxHp} HP
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="w-20 bg-dnd-dark/40 rounded h-1.5 overflow-hidden">
+                  <div className="w-16 bg-dnd-dark/40 rounded h-1.5 overflow-hidden">
                     <div
                       className="h-full"
                       style={{
-                        width: `${Math.max(0, Math.min(100, hpPct))}%`,
-                        backgroundColor: n.hp <= 0 ? '#8b1f1f' : hpPct > 0.6 ? '#2f6b3a' : hpPct > 0.3 ? '#c9a227' : '#8b1f1f',
+                        width: `${hpPct}%`,
+                        backgroundColor: n.hp <= 0 ? '#8b1f1f' : hpPct > 60 ? '#2f6b3a' : hpPct > 30 ? '#c9a227' : '#8b1f1f',
                       }}
                     />
                   </div>
                   <div className="flex gap-1">
                     <button
+                      title="Damage: -1 HP"
                       className="text-[10px] dnd-btn secondary px-2 py-0.5"
                       onClick={() => onUpdate(n.id, { hp: Math.max(0, n.hp - 1) })}
                     >
-                      −
+                      −1
                     </button>
                     <button
+                      title="Heal: +1 HP"
                       className="text-[10px] dnd-btn secondary px-2 py-0.5"
-                      onClick={() => onUpdate(n.id, { hp: n.hp + 1 })}
+                      onClick={() => onUpdate(n.id, { hp: Math.min(maxHp, n.hp + 1) })}
                     >
-                      +
+                      +1
                     </button>
                     <button
+                      title="Edit NPC"
                       className="text-[10px] dnd-btn secondary px-2 py-0.5"
                       onClick={() => setEditingId(n.id)}
                     >
                       ✎
                     </button>
                     <button
+                      title="Remove NPC"
                       className="text-[10px] dnd-btn danger px-2 py-0.5"
                       onClick={() => onRemove(n.id)}
                     >

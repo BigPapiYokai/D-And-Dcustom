@@ -4,6 +4,10 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
   background: #1a1712;
@@ -33,8 +37,20 @@ button.dnd-btn:disabled {
   @apply bg-dnd-dark/60 border border-dnd-gold/30 rounded-lg p-4 shadow-xl;
 }
 
-input.dnd-input {
+/* NOTE: applies to input, textarea AND select. The old `input.dnd-input`
+   selector left selects/textareas unstyled (white bg + near-white text). */
+.dnd-input {
   @apply bg-dnd-dark border border-dnd-gold/40 text-dnd-parchment rounded px-3 py-2 focus:outline-none focus:border-dnd-gold;
+}
+
+select.dnd-input {
+  color-scheme: dark;
+}
+
+select.dnd-input option,
+select option {
+  background-color: #241a12;
+  color: #f5f1e4;
 }
 
 .label {

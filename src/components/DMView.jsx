@@ -12,6 +12,7 @@ import Handouts from './Handouts';
 import LightSources from './LightSources';
 import MeasureTool from './MeasureTool';
 import { rollExpression } from '../utils/dice';
+import { generateMapBackground } from '../utils/mapGenerator';
 
 const DEFAULT_TOKENS = [
   { id: 't1', label: 'P1', x: 2, y: 3, type: 'player' },
@@ -21,34 +22,55 @@ const DEFAULT_TOKENS = [
 ];
 
 const DEFAULT_NPCS = [
-  { id: 'n1', name: 'Goblin', hp: 7, ac: 15 },
-  { id: 'n2', name: 'Orc', hp: 15, ac: 13 },
+  { id: 'n1', name: 'Goblin', hp: 7, maxHp: 7, ac: 15 },
+  { id: 'n2', name: 'Orc', hp: 15, maxHp: 15, ac: 13 },
 ];
 
-function useDraggable(initial) {
-  const [pos, setPos] = useState(initial);
-  const ref = useRef(null);
+const PANEL_TITLES = {
+  dice: 'Dice Roller',
+  skill: 'Skill Checks',
+  npcs: 'NPCs / Monsters',
+  combat: 'Combat Tracker',
+  characters: 'Character Overview',
+  handouts: 'Handouts',
+  lights: 'Light Sources',
+  measure: 'Measure Tool',
+  fog: 'Fog of War',
+};
 
-  const onMouseDown = (e) => {
-    if (e.button !== 0) return;
-    const startX = e.clientX;
-    const startY = e.clientY;
-    const startPos = { ...pos };
-
-    const onMouseMove = (ev) => {
-      const dx = ev.clientX - startX;
-      const dy = ev.clientY - startY;
-      setPos({ x: startPos.x + dx, y: startPos.y + dy });
-    };
-    const onMouseUp = () => {
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-    };
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
-  };
-
-  return { ref, pos, onMouseDown };
+// A modular sidebar panel: reorder with ↑/↓, collapse with ▸/▾, and drag
+// the grip at its bottom edge to resize its height.
+function Panel({ id, title, collapsed, onToggle, onMove, onResizeStart, height, children }) {
+  const bodyRef = useRef(null);
+  const btnCls =
+    'text-[10px] px-1.5 py-0.5 rounded border border-dnd-gold/30 text-dnd-parchment/70 hover:border-dnd-gold hover:text-dnd-gold leading-none';
+  return (
+    <div className="border border-dnd-gold/20 rounded-lg bg-dnd-dark/60 overflow-hidden" data-panel={id}>
+      <div className="flex items-center gap-1 px-2 py-1.5 bg-black/30 border-b border-dnd-gold/20">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-dnd-gold/80 flex-1 truncate">{title}</span>
+        <button type="button" title="Move panel up" className={btnCls} onClick={() => onMove(id, -1)}>↑</button>
+        <button type="button" title="Move panel down" className={btnCls} onClick={() => onMove(id, 1)}>↓</button>
+        <button type="button" title={collapsed ? 'Expand panel' : 'Collapse panel'} className={btnCls} onClick={() => onToggle(id)}>
+          {collapsed ? '▸' : '▾'}
+        </button>
+      </div>
+      {!collapsed && (
+        <>
+          <div ref={bodyRef} data-panel-body={id} className="overflow-y-auto" style={height ? { height } : undefined}>
+            {children}
+          </div>
+          <div
+            data-resize-handle={id}
+            title="Drag to resize this panel"
+            className="h-3 cursor-ns-resize flex items-center justify-center hover:bg-dnd-gold/20 select-none"
+            onMouseDown={(e) => onResizeStart(e, id, bodyRef.current ? bodyRef.current.offsetHeight : 200)}
+          >
+            <span className="text-dnd-gold/60 text-[10px] leading-none">↕</span>
+          </div>
+        </>
+      )}
+    </div>
+  );
 }
 
 export default function DMView({ players, dmId, me, myName, characters, onLeave }) {
@@ -65,15 +87,20 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
   const [activeSessionId, setActiveSessionId] = useState(null);
   const [sessionTab, setSessionTab] = useState(null); // 'save' | 'load' | null
 
-  const statsDrag = useDraggable({ x: 10, y: 10 });
-  const mapDrag = useDraggable({ x: 340, y: 10 });
-  const npcsDrag = useDraggable({ x: 10, y: 320 });
-  const skillDrag = useDraggable({ x: 340, y: 320 });
-  const combatDrag = useDraggable({ x: 10, y: 560 });
-  const charDrag = useDraggable({ x: 10, y: 720 });
-  const handoutsDrag = useDraggable({ x: 10, y: 880 });
-  const lightDrag = useDraggable({ x: 10, y: 1040 });
-  const measureDrag = useDraggable({ x: 10, y: 1200 });
+  // Sidebar panel layout: order, collapsed state, per-panel height, column width.
+  const DEFAULT_PANEL_ORDER = ['dice', 'skill', 'npcs', 'combat', 'characters', 'handouts', 'lights', 'measure', 'fog'];
+  const [panelOrder, setPanelOrder] = useState(DEFAULT_PANEL_ORDER);
+  const [collapsedPanels, setCollapsedPanels] = useState({});
+  const [panelHeights, setPanelHeights] = useState({});
+  const [sidebarWidth, setSidebarWidth] = useState(340);
+
+  // Inline forms (window.prompt() does not work in the packaged app)
+  const [showPageForm, setShowPageForm] = useState(false);
+  const [newPageName, setNewPageName] = useState('');
+  const [showNoteForm, setShowNoteForm] = useState(false);
+  const [noteTitle, setNoteTitle] = useState('');
+  const [noteContent, setNoteContent] = useState('');
+  const [mapPrompt, setMapPrompt] = useState('');
 
   const activePage = mapPages.find((p) => p.id === activePageId) || mapPages[0];
 
@@ -193,6 +220,165 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
     setSessionTab(null);
   };
 
+  // ---- Sidebar panel layout handlers ----
+  const togglePanel = (id) => setCollapsedPanels((prev) => ({ ...prev, [id]: !prev[id] }));
+  const movePanel = (id, dir) => {
+    setPanelOrder((prev) => {
+      const i = prev.indexOf(id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= prev.length) return prev;
+      const next = [...prev];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+  };
+  const startPanelResize = (e, id, startH) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const startY = e.clientY;
+    const onMoveEv = (ev) => {
+      const h = Math.max(90, Math.min(900, startH + (ev.clientY - startY)));
+      setPanelHeights((prev) => ({ ...prev, [id]: h }));
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMoveEv);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMoveEv);
+    window.addEventListener('mouseup', onUp);
+  };
+  const startSidebarResize = (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = sidebarWidth;
+    const onMoveEv = (ev) => {
+      setSidebarWidth(Math.max(250, Math.min(620, startW + (ev.clientX - startX))));
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMoveEv);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMoveEv);
+    window.addEventListener('mouseup', onUp);
+  };
+  const resetLayout = () => {
+    setPanelOrder(DEFAULT_PANEL_ORDER);
+    setCollapsedPanels({});
+    setPanelHeights({});
+    setSidebarWidth(340);
+  };
+
+  const handleAddPage = () => {
+    const name = newPageName.trim();
+    if (!name) return;
+    const page = {
+      id: crypto.randomUUID(),
+      name,
+      tokens: [...DEFAULT_TOKENS],
+      walls: new Set(),
+      fog: true,
+      background: '',
+    };
+    setMapPages((prev) => [...prev, page]);
+    setActivePageId(page.id);
+    setNewPageName('');
+    setShowPageForm(false);
+  };
+
+  const handleGenerateMap = () => {
+    const text = mapPrompt.trim();
+    if (!text) return;
+    const background = generateMapBackground(text, Date.now());
+    const name = text.length > 30 ? `${text.slice(0, 30)}…` : text;
+    const page = {
+      id: crypto.randomUUID(),
+      name,
+      tokens: [...DEFAULT_TOKENS],
+      walls: new Set(),
+      fog: true,
+      background,
+    };
+    setMapPages((prev) => [...prev, page]);
+    setActivePageId(page.id);
+    setMapPrompt('');
+    const msg = `New battle map: ${name}`;
+    setChatHistory((prev) => [...prev.slice(-49), { text: msg, sender: 'DM', id: me, ts: Date.now() }]);
+    emit('game:chat', { text: msg, sender: 'DM' });
+  };
+
+  const renderPanel = (id) => {
+    switch (id) {
+      case 'dice':
+        return <DiceRoller onRoll={handleDiceRoll} disabled={false} label="Roll DM Dice" />;
+      case 'skill':
+        return <SkillCheckManager players={players} myId={me} />;
+      case 'npcs':
+        return (
+          <NPCTracker
+            npcs={npcs}
+            onUpdate={handleNPCUpdate}
+            onAdd={handleNPCAdd}
+            onRemove={handleNPCRemove}
+          />
+        );
+      case 'combat':
+        return (
+          <CombatTracker
+            npcs={npcs}
+            onNPCUpdate={handleNPCUpdate}
+            onNPCRemove={handleNPCRemove}
+            characters={characters || []}
+            onCharacterHPUpdate={(charId, hp) => {
+              // Character HP is owned by the DB via CharactersPage; combat
+              // tracker keeps its own display copy in initiative.
+            }}
+          />
+        );
+      case 'characters':
+        return <DMCharacterOverview characters={characters || []} onHPUpdate={() => {}} />;
+      case 'handouts':
+        return <Handouts campaign={{ id: 'current', name: 'Current Session' }} myRole="dm" />;
+      case 'lights':
+        return (
+          <LightSources
+            tokens={activePage.tokens}
+            onUpdate={(tokenId, data) => {
+              setMapPages((pages) =>
+                pages.map((p) =>
+                  p.id === activePageId
+                    ? { ...p, tokens: p.tokens.map((t) => (t.id === tokenId ? { ...t, ...data } : t)) }
+                    : p
+                )
+              );
+            }}
+          />
+        );
+      case 'measure':
+        return <MeasureTool />;
+      case 'fog':
+        return (
+          <div className="p-4">
+            <span className="label">Fog of War</span>
+            <label className="flex items-center gap-2 text-xs mt-2 cursor-pointer">
+              <input
+                type="checkbox"
+                className="form-checkbox text-dnd-gold"
+                checked={fogEnabled}
+                onChange={handleFogToggle}
+              />
+              {fogEnabled ? 'Fog Enabled' : 'Fog Disabled'}
+            </label>
+            <p className="text-[10px] text-dnd-parchment/50 mt-2">
+              Players only see cells near their tokens. Turn this off to reveal the whole map.
+            </p>
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
+
   return (
     <div className="flex-1 bg-dnd-dark text-dnd-parchment flex flex-col overflow-hidden">
       <header className="border-b border-dnd-gold/20 bg-dnd-dark/90 p-4 flex justify-between items-center">
@@ -231,31 +417,60 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
             {p.name}
           </button>
         ))}
-        <button
-          onClick={() => {
-            const name = prompt('New page name');
-            if (name) {
-              const newPage = {
-                id: crypto.randomUUID(),
-                name,
-                tokens: [],
-                walls: new Set(),
-                fog: true,
-                background: '',
-              };
-              setMapPages((prev) => [...prev, newPage]);
-              setActivePageId(newPage.id);
-            }
-          }}
-          className="text-xs dnd-btn secondary px-2 py-1"
-        >
-          +
-        </button>
+        {!showPageForm ? (
+          <button
+            onClick={() => setShowPageForm(true)}
+            className="text-xs dnd-btn secondary px-2 py-1"
+            title="Add a new map page"
+          >
+            + Page
+          </button>
+        ) : (
+          <span className="flex items-center gap-1">
+            <input
+              className="dnd-input text-xs w-40"
+              placeholder="New page name"
+              value={newPageName}
+              onChange={(e) => setNewPageName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleAddPage();
+                if (e.key === 'Escape') setShowPageForm(false);
+              }}
+              autoFocus
+            />
+            <button className="text-xs dnd-btn px-2 py-1" onClick={handleAddPage}>
+              Create
+            </button>
+            <button
+              className="text-xs dnd-btn secondary px-2 py-1"
+              onClick={() => {
+                setShowPageForm(false);
+                setNewPageName('');
+              }}
+            >
+              Cancel
+            </button>
+          </span>
+        )}
         <div className="flex-1"></div>
+        <span className="flex items-center gap-1" title="Describe a place and a gridded battle map is generated for it">
+          <input
+            className="dnd-input text-xs w-72"
+            placeholder="Describe your battle map… e.g. goblin cave with a pool"
+            value={mapPrompt}
+            onChange={(e) => setMapPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleGenerateMap();
+            }}
+          />
+          <button className="text-xs dnd-btn px-3 py-1" onClick={handleGenerateMap}>
+            Generate Map
+          </button>
+        </span>
         <input
           className="dnd-input text-xs w-48"
-          placeholder="Map background image URL"
-          value={activePage.background || ''}
+          placeholder="…or paste a map image URL"
+          value={activePage.background && activePage.background.startsWith('data:') ? '' : activePage.background || ''}
           onChange={(e) => {
             const val = e.target.value;
             setMapPages((pages) =>
@@ -265,154 +480,69 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
         />
       </div>
 
-      <div className="flex-1 overflow-hidden">
-        {/* Left column: draggable widgets */}
-        <aside className="w-80 border-r border-dnd-gold/20 bg-dnd-dark/90 flex flex-col overflow-y-auto relative">
-          <div className="p-4 space-y-4 min-h-[700px]">
+      <div className="flex flex-1 overflow-hidden min-h-0">
+        {/* Left column: modular, reorderable/resizable panels */}
+        <aside
+          className="relative border-r border-dnd-gold/20 bg-dnd-dark/90 flex flex-col overflow-hidden shrink-0"
+          style={{ width: sidebarWidth }}
+        >
+          <div className="flex items-center justify-between px-4 pt-4 pb-2">
             <h2 className="font-serif font-bold text-dnd-gold text-lg">DM Controls</h2>
-
-            <div
-              ref={statsDrag.ref}
-              onMouseDown={statsDrag.onMouseDown}
-              className="absolute cursor-move"
-              style={{ left: statsDrag.pos.x, top: statsDrag.pos.y }}
+            <button
+              type="button"
+              className="text-[10px] dnd-btn secondary px-2 py-1"
+              onClick={resetLayout}
+              title="Reset panel order, sizes and column width"
             >
-              <DiceRoller onRoll={handleDiceRoll} disabled={false} label="Roll DM Dice" />
-            </div>
-
-            <div
-              ref={skillDrag.ref}
-              onMouseDown={skillDrag.onMouseDown}
-              className="absolute cursor-move"
-              style={{ left: skillDrag.pos.x, top: skillDrag.pos.y }}
-            >
-              <SkillCheckManager players={players} myId={me} />
-            </div>
-
-            <div
-              ref={npcsDrag.ref}
-              onMouseDown={npcsDrag.onMouseDown}
-              className="absolute cursor-move"
-              style={{ left: npcsDrag.pos.x, top: npcsDrag.pos.y }}
-            >
-              <NPCTracker
-                npcs={npcs}
-                onUpdate={handleNPCUpdate}
-                onAdd={handleNPCAdd}
-                onRemove={handleNPCRemove}
-              />
-            </div>
-
-            <div
-              ref={combatDrag.ref}
-              onMouseDown={combatDrag.onMouseDown}
-              className="absolute cursor-move"
-              style={{ left: combatDrag.pos.x, top: combatDrag.pos.y }}
-            >
-              <CombatTracker
-                npcs={npcs}
-                onNPCUpdate={handleNPCUpdate}
-                onNPCRemove={handleNPCRemove}
-                characters={characters || []}
-                onCharacterHPUpdate={(id, hp) => {
-                  // Character HP updated via DB in CharactersPage
-                }}
-              />
-            </div>
-
-            <div
-              ref={charDrag.ref}
-              onMouseDown={charDrag.onMouseDown}
-              className="absolute cursor-move"
-              style={{ left: charDrag.pos.x, top: charDrag.pos.y }}
-            >
-              <DMCharacterOverview
-                characters={characters || []}
-                onHPUpdate={(id, delta) => {
-                  const c = (characters || []).find((ch) => ch.id === id);
-                  if (c) {
-                    // update local state too
-                  }
-                }}
-              />
-            </div>
-
-            <div
-              ref={handoutsDrag.ref}
-              onMouseDown={handoutsDrag.onMouseDown}
-              className="absolute cursor-move"
-              style={{ left: handoutsDrag.pos.x, top: handoutsDrag.pos.y }}
-            >
-              <Handouts campaign={{ id: 'current', name: 'Current Session' }} myRole="dm" />
-            </div>
-
-            <div className="absolute cursor-default mt-4 card p-3">
-              <span className="label">Fog of War</span>
-              <label className="flex items-center gap-2 text-xs mt-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="form-checkbox text-dnd-gold"
-                  checked={fogEnabled}
-                  onChange={handleFogToggle}
-                />
-                {fogEnabled ? 'Fog Enabled' : 'Fog Disabled'}
-              </label>
-            </div>
-
-            <div
-              ref={lightDrag.ref}
-              onMouseDown={lightDrag.onMouseDown}
-              className="absolute cursor-move mt-4"
-              style={{ left: lightDrag.pos.x, top: lightDrag.pos.y }}
-            >
-              <LightSources tokens={activePage.tokens} onUpdate={(id, data) => {
-                setMapPages((pages) =>
-                  pages.map((p) =>
-                    p.id === activePageId
-                      ? { ...p, tokens: p.tokens.map((t) => (t.id === id ? { ...t, ...data } : t)) }
-                      : p
-                  )
-                );
-              }} />
-            </div>
-
-            <div
-              ref={measureDrag.ref}
-              onMouseDown={measureDrag.onMouseDown}
-              className="absolute cursor-move mt-4"
-              style={{ left: measureDrag.pos.x, top: measureDrag.pos.y }}
-            >
-              <MeasureTool />
-            </div>
+              Reset Layout
+            </button>
           </div>
+          <p className="px-4 pb-2 text-[10px] text-dnd-parchment/40">
+            Reorder panels with ↑ ↓, collapse with ▸, drag ↕ to resize a panel, or drag the right edge to widen this column.
+          </p>
+          <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-3">
+
+            {panelOrder.map((id) => (
+              <Panel
+                key={id}
+                id={id}
+                title={PANEL_TITLES[id] || id}
+                collapsed={!!collapsedPanels[id]}
+                onToggle={togglePanel}
+                onMove={movePanel}
+                onResizeStart={startPanelResize}
+                height={panelHeights[id]}
+              >
+                {renderPanel(id)}
+              </Panel>
+            ))}
+          </div>
+          <div
+            title="Drag to resize the DM Controls column"
+            className="absolute top-0 right-0 h-full w-2 cursor-col-resize hover:bg-dnd-gold/30 z-20"
+            onMouseDown={startSidebarResize}
+          />
         </aside>
 
         {/* Center: Map + Players' view */}
-        <section className="flex-1 bg-black relative p-6 overflow-y-auto">
-          <div className="absolute top-4 left-4 text-[10px] text-dnd-gold/60 uppercase tracking-widest font-bold">
+        <section className="flex-1 min-w-0 bg-black relative p-6 overflow-y-auto">
+          <h3 className="text-[10px] text-dnd-gold/60 uppercase tracking-widest font-bold mb-3">
             Battle map & environment
-          </div>
+          </h3>
 
-          <div
-            ref={mapDrag.ref}
-            onMouseDown={mapDrag.onMouseDown}
-            className="absolute cursor-move"
-            style={{ left: mapDrag.pos.x, top: mapDrag.pos.y }}
-          >
-            <MapGrid
-              tokens={activePage.tokens}
-              onPrompt={handleMapPrompt}
-              onTokenMove={handleTokenMove}
-              fogEnabled={activePage.fog}
-              background={activePage.background}
-              drawnWalls={activePage.walls}
-              setDrawnWalls={(walls) =>
-                setMapPages((pages) =>
-                  pages.map((p) => (p.id === activePageId ? { ...p, walls } : p))
-                )
-              }
-            />
-          </div>
+          <MapGrid
+            tokens={activePage.tokens}
+            onPrompt={handleMapPrompt}
+            onTokenMove={handleTokenMove}
+            fogEnabled={activePage.fog}
+            background={activePage.background}
+            drawnWalls={activePage.walls}
+            setDrawnWalls={(walls) =>
+              setMapPages((pages) =>
+                pages.map((p) => (p.id === activePageId ? { ...p, walls } : p))
+              )
+            }
+          />
 
           {/* Players' shared view */}
           <div className="mt-6 card h-64 flex flex-col">
@@ -486,15 +616,62 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
               <span className="label">Session Notes</span>
               <button
                 className="text-[10px] dnd-btn secondary px-2 py-1"
-                onClick={() => {
-                  const t = prompt('Note title');
-                  const c = prompt('Note content');
-                  if (t) handleNoteAdd(t, c || '');
-                }}
+                title="Add a note"
+                onClick={() => setShowNoteForm((v) => !v)}
               >
                 +
               </button>
             </div>
+            {showNoteForm && (
+              <div className="mb-2 space-y-1">
+                <input
+                  className="dnd-input w-full text-xs"
+                  placeholder="Note title"
+                  value={noteTitle}
+                  onChange={(e) => setNoteTitle(e.target.value)}
+                  autoFocus
+                />
+                <input
+                  className="dnd-input w-full text-xs"
+                  placeholder="Note content"
+                  value={noteContent}
+                  onChange={(e) => setNoteContent(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && noteTitle.trim()) {
+                      handleNoteAdd(noteTitle.trim(), noteContent.trim());
+                      setNoteTitle('');
+                      setNoteContent('');
+                      setShowNoteForm(false);
+                    }
+                    if (e.key === 'Escape') setShowNoteForm(false);
+                  }}
+                />
+                <div className="flex gap-1 justify-end">
+                  <button
+                    className="text-[10px] dnd-btn secondary px-2 py-1"
+                    onClick={() => {
+                      setShowNoteForm(false);
+                      setNoteTitle('');
+                      setNoteContent('');
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="text-[10px] dnd-btn px-2 py-1"
+                    onClick={() => {
+                      if (!noteTitle.trim()) return;
+                      handleNoteAdd(noteTitle.trim(), noteContent.trim());
+                      setNoteTitle('');
+                      setNoteContent('');
+                      setShowNoteForm(false);
+                    }}
+                  >
+                    Add Note
+                  </button>
+                </div>
+              </div>
+            )}
             {sessionNotes.length === 0 && (
               <p className="text-dnd-parchment/40 italic text-xs">No notes yet.</p>
             )}
