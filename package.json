@@ -1,7 +1,7 @@
 {
   "name": "dndcustom",
   "productName": "DnDCustom",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "A desktop D&D tabletop platform for host/join play with DM and Player views.",
   "main": "main.js",
   "author": "BigPapiYokai",
@@ -32,18 +32,23 @@
       "package.json"
     ],
     "win": {
-      "target": "nsis",
+      "target": [
+        "nsis",
+        "portable"
+      ],
       "icon": "build/icon.ico"
     },
     "nsis": {
-      "oneClick": false,
+      "oneClick": true,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "runAfterFinish": true,
       "shortcutName": "DnDCustom",
-      "displayLanguageSelector": false
+      "artifactName": "DnDCustom Setup ${version}.exe"
+    },
+    "portable": {
+      "artifactName": "DnDCustom Portable ${version}.exe"
     }
   },
   "devDependencies": {
