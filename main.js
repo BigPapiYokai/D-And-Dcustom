@@ -1,12 +1,58 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const { Server } = require('socket.io');
-const { initDb, userDataDir } = require('./src/db');
+// NOTE: './src/db' (and its native better-sqlite3 dependency) is required
+// lazily AFTER logLine is defined below, so a native-module failure is
+// logged instead of killing the process before any diagnostics exist.
+
+// ---------------------------------------------------------------------------
+// Logging (so silent failures are diagnosable after the fact)
+// Log file lives next to the database: %APPDATA%\DnDCustom\app.log
+// ---------------------------------------------------------------------------
+function logLine(msg) {
+  const line = `[${new Date().toISOString()}] ${msg}`;
+  console.log(line);
+  try {
+    const dir = app.getPath('userData');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.appendFileSync(path.join(dir, 'app.log'), line + '\n');
+  } catch (_) { /* logging must never crash the app */ }
+}
+
+// Load the database module now that logging exists.
+let initDb = null;
+let userDataDir = null;
+try {
+  ({ initDb, userDataDir } = require('./src/db'));
+  logLine('[startup] db module loaded');
+} catch (err) {
+  logLine(`[startup] FAILED to load db module: ${err && err.stack || err}`);
+}
+
+// ---------------------------------------------------------------------------
+// Single instance: a second double-click focuses the existing window
+// instead of spawning another (possibly invisible) copy.
+// ---------------------------------------------------------------------------
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  logLine('Another instance is already running; quitting this copy.');
+  app.quit();
+}
 
 // ---------------------------------------------------------------------------
 // Electron window
 // ---------------------------------------------------------------------------
 let mainWindow = null;
+
+function showErrorPage(title, detail) {
+  if (!mainWindow) return;
+  const html = `<!doctype html><html><body style="font-family:sans-serif;background:#1a1712;color:#f5f1e4;padding:40px">
+    <h1>${title}</h1><pre style="white-space:pre-wrap;color:#ffb0a0">${String(detail || '').replace(/</g, '&lt;')}</pre>
+    <p>Log file: ${path.join(app.getPath('userData'), 'app.log')}</p></body></html>`;
+  mainWindow.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html)).catch(() => {});
+  if (!mainWindow.isVisible()) mainWindow.show();
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -15,6 +61,7 @@ function createWindow() {
     minWidth: 1000,
     minHeight: 700,
     show: false,
+    autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -22,14 +69,40 @@ function createWindow() {
     },
   });
 
-  mainWindow.once('ready-to-show', () => mainWindow.show());
+  let shown = false;
+  const showOnce = () => {
+    if (shown || !mainWindow) return;
+    shown = true;
+    mainWindow.show();
+    mainWindow.focus();
+  };
+  mainWindow.once('ready-to-show', showOnce);
+  // FAIL-SAFE: if the page fails to load, ready-to-show never fires and the
+  // window stays invisible forever (the old bug). Show it anyway after 3s
+  // and surface the error instead of running silently in the background.
+  setTimeout(showOnce, 3000);
+
+  mainWindow.webContents.on('did-fail-load', (_e, code, desc, url) => {
+    logLine(`did-fail-load code=${code} desc=${desc} url=${url}`);
+    showErrorPage('DnDCustom failed to load its interface',
+      `${desc} (${code})\n${url}\n\nThis usually means the install is incomplete/corrupted. Try reinstalling.`);
+  });
+  mainWindow.webContents.on('render-process-gone', (_e, details) => {
+    logLine(`render-process-gone ${JSON.stringify(details)}`);
+    showErrorPage('DnDCustom interface crashed', JSON.stringify(details));
+  });
 
   const isDev = process.env.NODE_ENV !== 'production' && !app.isPackaged;
   if (isDev) {
     mainWindow.loadURL('http://localhost:5173');
     mainWindow.webContents.openDevTools();
   } else {
-    mainWindow.loadFile(path.join(__dirname, 'dist', 'index.html'));
+    const indexPath = path.join(__dirname, 'dist', 'index.html');
+    logLine(`loading packaged UI: ${indexPath} exists=${fs.existsSync(indexPath)}`);
+    mainWindow.loadFile(indexPath).catch((err) => {
+      logLine(`loadFile failed: ${err && err.message}`);
+      showErrorPage('DnDCustom could not find its interface files', err && err.message);
+    });
   }
 
   mainWindow.on('closed', () => {
@@ -37,18 +110,33 @@ function createWindow() {
   });
 }
 
+app.on('second-instance', () => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  }
+});
+
 let db = null;
 
 app.whenReady().then(() => {
-  const dbDir = userDataDir();
-  db = initDb(dbDir);
-  console.log('[db] initialized at', dbDir);
+  try {
+    const dbDir = userDataDir();
+    db = initDb(dbDir);
+    logLine(`[db] initialized at ${dbDir}`);
+  } catch (err) {
+    // Don't let a DB failure kill the app before a window exists.
+    logLine(`[db] FAILED to initialize: ${err && err.stack || err}`);
+  }
 
   createWindow();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+}).catch((err) => {
+  logLine(`fatal startup error: ${err && err.stack || err}`);
 });
 
 app.on('window-all-closed', () => {
