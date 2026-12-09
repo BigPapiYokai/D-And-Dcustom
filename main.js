@@ -91,6 +91,11 @@ function createWindow() {
     logLine(`render-process-gone ${JSON.stringify(details)}`);
     showErrorPage('DnDCustom interface crashed', JSON.stringify(details));
   });
+  // Renderer JS errors (level >= 2: warning/error) go to app.log so a
+  // blank white window is diagnosable after the fact.
+  mainWindow.webContents.on('console-message', (_e, level, message, line, source) => {
+    if (level >= 2) logLine(`[renderer] ${message} (${source}:${line})`);
+  });
 
   const isDev = process.env.NODE_ENV !== 'production' && !app.isPackaged;
   if (isDev) {
