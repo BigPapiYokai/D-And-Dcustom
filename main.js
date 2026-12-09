@@ -185,8 +185,19 @@ function lobbyState() {
       character: p.character,
     })),
     dmId: session.dmId,
-    me: null, // filled per-connection
+    me: null, // filled per-connection below
   };
+}
+
+// Send lobby state to every client with ITS OWN id in `me`. (Broadcasting
+// the acting player's id to everyone made other clients think they were
+// that player — e.g. the DM's UI flipped to "Player" when a friend joined.)
+function broadcastLobbyState() {
+  if (!io) return;
+  const base = lobbyState();
+  for (const s of io.sockets.sockets.values()) {
+    s.emit('lobby:state', { ...base, me: s.id });
+  }
 }
 
 ipcMain.handle('host-session', async () => {
@@ -210,7 +221,7 @@ ipcMain.handle('host-session', async () => {
     socket.on('lobby:join', ({ name }) => {
       session.players.set(socket.id, { name, role: null, character: null });
       socket.data.name = name;
-      io.emit('lobby:state', { ...lobbyState(), me: socket.id });
+      broadcastLobbyState();
       io.emit('lobby:player-joined', { id: socket.id, name });
       console.log('[lobby] join', socket.id, name);
     });
@@ -233,8 +244,10 @@ ipcMain.handle('host-session', async () => {
         me.role = 'player';
       }
 
-      io.emit('lobby:state', { ...lobbyState(), me: socket.id });
-      io.emit('role:assigned', { socketId: socket.id, role: me.role });
+      broadcastLobbyState();
+      // Only the acting client needs this (its lobby:state already carries
+      // the role); broadcasting it made everyone adopt the actor's role.
+      socket.emit('role:assigned', { socketId: socket.id, role: me.role });
     });
 
     socket.on('role:clear', () => {
@@ -242,13 +255,13 @@ ipcMain.handle('host-session', async () => {
       if (!me) return;
       if (me.role === 'dm') session.dmId = null;
       me.role = null;
-      io.emit('lobby:state', { ...lobbyState(), me: socket.id });
+      broadcastLobbyState();
     });
 
     socket.on('character:set', ({ character }) => {
       const me = session.players.get(socket.id);
       if (me) me.character = character;
-      io.emit('lobby:state', { ...lobbyState(), me: socket.id });
+      broadcastLobbyState();
     });
 
     // --- In-game events (relayed, host is authoritative) ---
@@ -289,7 +302,7 @@ ipcMain.handle('host-session', async () => {
       const wasDM = session.dmId === socket.id;
       session.players.delete(socket.id);
       if (wasDM) session.dmId = null;
-      io.emit('lobby:state', { ...lobbyState(), me: null });
+      broadcastLobbyState();
       io.emit('lobby:player-left', { id: socket.id, name });
       console.log('[socket] disconnected', socket.id, name, wasDM ? '(was DM)' : '');
     });

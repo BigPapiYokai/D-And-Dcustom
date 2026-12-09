@@ -12,6 +12,8 @@ export default function CharactersPage({
   onUpdateEquipment,
   onDeleteEquipment,
   onAssignCharacter,
+  onEnterGame,
+  onBack,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [newChar, setNewChar] = useState({
@@ -57,12 +59,22 @@ export default function CharactersPage({
             Characters & equipment for this campaign
           </p>
         </div>
-        <div className="flex gap-2 text-xs">
+        <div className="flex gap-2 items-center text-xs">
           <span className={`px-2 py-0.5 rounded border ${
             myRole === 'dm' ? 'bg-dnd-red/30 text-dnd-red border-dnd-red' : 'bg-dnd-blue/30 text-dnd-blue border-dnd-blue'
           }`}>
             {myRole === 'dm' ? 'Dungeon Master' : 'Player'}
           </span>
+          {onBack && (
+            <button className="dnd-btn secondary px-3 py-1" onClick={onBack}>
+              Back to Campaign
+            </button>
+          )}
+          {onEnterGame && (
+            <button className="dnd-btn px-3 py-1" onClick={onEnterGame}>
+              {myRole === 'dm' ? 'Enter DM View' : 'Enter Player View'}
+            </button>
+          )}
         </div>
       </header>
 

@@ -50,8 +50,14 @@ export default function App() {
         setSelectedCharId(p.character);
       }
     }));
-    subs.push(on('connect', () => setConnected(true)));
-    subs.push(on('disconnect', () => setConnected(false)));
+    subs.push(on('connect', () => {
+      setConnected(true);
+      setConnecting(false);
+    }));
+    subs.push(on('disconnect', () => {
+      setConnected(false);
+      setConnecting(false);
+    }));
     subs.push(on('connect_error', (err) => {
       setConnecting(false);
       setError(err.message || 'Connection failed.');
@@ -59,7 +65,11 @@ export default function App() {
     subs.push(on('role:rejected', ({ reason }) => {
       setError(reason === 'dm_taken' ? 'The Dungeon Master role has already been taken.' : 'Role unavailable.');
     }));
-    subs.push(on('role:assigned', ({ role }) => setMyRole(role)));
+    subs.push(on('role:assigned', ({ socketId, role }) => {
+      // Guard: only apply if this assignment is for us.
+      if (socketId && getId() && socketId !== getId()) return;
+      setMyRole(role);
+    }));
 
     // Dice results broadcast
     subs.push(on('dice:result', ({ expression, total, rolls, characterName, actorId, ts }) => {
@@ -340,6 +350,12 @@ export default function App() {
                   <button className="dnd-btn secondary px-8" onClick={() => setView(VIEWS.NOTES)}>
                     Journal
                   </button>
+                  <button
+                    className="dnd-btn px-8"
+                    onClick={() => setView(myRole === 'dm' ? VIEWS.DM : VIEWS.PLAYER)}
+                  >
+                    {myRole === 'dm' ? 'Enter DM View' : 'Enter Player View'}
+                  </button>
                 </div>
               </div>
             ) : (
@@ -376,6 +392,8 @@ export default function App() {
           onUpdateEquipment={handleUpdateEquipment}
           onDeleteEquipment={handleDeleteEquipment}
           onSelectChar={setSelectedCharId}
+          onEnterGame={() => setView(myRole === 'dm' ? VIEWS.DM : VIEWS.PLAYER)}
+          onBack={() => setView(VIEWS.CAMPAIGN)}
         />
       )}
 

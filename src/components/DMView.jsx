@@ -90,7 +90,7 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
   useEffect(() => {
     setFogEnabled(activePage.fog);
     setDrawnWalls(activePage.walls);
-    setTokens(activePage.tokens);
+    // Tokens live on the active map page (activePage.tokens) — no separate state.
   }, [activePageId]);
 
   useEffect(() => {
@@ -183,7 +183,9 @@ export default function DMView({ players, dmId, me, myName, characters, onLeave 
   };
 
   const handleLoadSession = async (state) => {
-    if (state.tokens) setTokens(state.tokens);
+    if (state.tokens) {
+      setMapPages((prev) => prev.map((p) => (p.id === activePageId ? { ...p, tokens: state.tokens } : p)));
+    }
     if (state.npcs) setNpcs(state.npcs);
     if (state.chatHistory) setChatHistory(state.chatHistory);
     if (state.sessionNotes) setSessionNotes(state.sessionNotes);
