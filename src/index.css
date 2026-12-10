@@ -69,6 +69,8 @@ select option {
   margin: 2px;
   box-shadow: 0 2px 0 rgba(0,0,0,0.4);
 }
+.reduce-motion * { transition: none !important; animation: none !important; }
+
 .dice-roll.d20 { background: #e8e0c8; color: #1a1712; border: 2px solid #c9a227; }
 .dice-roll.ok { background: #2f6b3a; color: #fff; border-color: #5aa96e; }
 .dice-roll.fail { background: #8b1f1f; color: #fff; border-color: #a83636; }

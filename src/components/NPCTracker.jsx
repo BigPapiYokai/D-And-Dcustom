@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
+import { generateNPC, NPC_JOB_NAMES } from '../utils/npcGenerator';
 
 const DEFAULT_NPCS = [
   { id: 'n1', name: 'Goblin', hp: 7, ac: 15, ac_max: 15 },
   { id: 'n2', name: 'Orc', hp: 15, ac: 13, ac_max: 13 },
 ];
 
-export default function NPCTracker({ npcs, onUpdate, onAdd, onRemove }) {
+export default function NPCTracker({ npcs, onUpdate, onAdd, onRemove, onGenerate, onShareShop }) {
   const [name, setName] = useState('');
   const [hp, setHp] = useState('');
   const [ac, setAc] = useState('');
@@ -13,6 +14,15 @@ export default function NPCTracker({ npcs, onUpdate, onAdd, onRemove }) {
   const [editName, setEditName] = useState('');
   const [editHp, setEditHp] = useState('');
   const [editAc, setEditAc] = useState('');
+  const [showGenerate, setShowGenerate] = useState(false);
+  const [genJob, setGenJob] = useState('Any');
+
+  const handleGenerate = () => {
+    const job = genJob === 'Any' ? null : genJob;
+    if (onGenerate) onGenerate(job);
+    else onAdd(generateNPC(job));
+    setShowGenerate(false);
+  };
 
   useEffect(() => {
     const n = npcs.find((x) => x.id === editingId);
@@ -56,13 +66,39 @@ export default function NPCTracker({ npcs, onUpdate, onAdd, onRemove }) {
     <div className="card space-y-3">
       <div className="flex justify-between items-center mb-2">
         <span className="label">NPCs / Monsters</span>
-        <button
-          className="text-[10px] dnd-btn secondary px-3 py-1"
-          onClick={() => setEditingId(editingId ? null : 'new')}
-        >
-          {editingId ? 'Cancel' : '+ Add'}
-        </button>
+        <div className="flex gap-1">
+          <button
+            className="text-[10px] dnd-btn secondary px-3 py-1"
+            title="Generate a random NPC (job decides vendor wares)"
+            onClick={() => { setShowGenerate((v) => !v); setEditingId(null); }}
+          >
+            🎲 Generate
+          </button>
+          <button
+            className="text-[10px] dnd-btn secondary px-3 py-1"
+            onClick={() => { setEditingId(editingId ? null : 'new'); setShowGenerate(false); }}
+          >
+            {editingId ? 'Cancel' : '+ Add'}
+          </button>
+        </div>
       </div>
+
+      {showGenerate && !editingId && (
+        <div className="p-3 space-y-2 border border-dnd-gold/30 rounded bg-black/20">
+          <span className="label">Generate NPC by job</span>
+          <p className="text-[10px] text-dnd-parchment/50">Vendors (Blacksmith, Herbalist…) stock wares you can share as a shop.</p>
+          <div className="flex gap-2">
+            <select className="dnd-input text-xs flex-1" value={genJob} onChange={(e) => setGenJob(e.target.value)}>
+              <option>Any</option>
+              {NPC_JOB_NAMES.map((j) => (
+                <option key={j}>{j}</option>
+              ))}
+            </select>
+            <button className="text-xs dnd-btn px-3 py-1.5" onClick={handleGenerate}>Generate</button>
+            <button className="text-xs dnd-btn secondary px-3 py-1.5" onClick={() => setShowGenerate(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
 
       {editingId === 'new' ? (
         <div className="p-3 space-y-2">
@@ -153,6 +189,11 @@ export default function NPCTracker({ npcs, onUpdate, onAdd, onRemove }) {
                   <span className={`font-medium ${n.hp <= 0 ? 'text-dnd-red line-through' : 'text-dnd-parchment'}`}>
                     {n.name}
                   </span>
+                  {(n.job || n.race) && (
+                    <span className="text-[10px] text-dnd-gold/70 italic">
+                      {[n.race, n.job].filter(Boolean).join(' • ')}
+                    </span>
+                  )}
                   <span className="text-[10px] text-dnd-parchment/50">
                     AC {n.ac}
                   </span>
@@ -201,6 +242,27 @@ export default function NPCTracker({ npcs, onUpdate, onAdd, onRemove }) {
                     </button>
                   </div>
                 </div>
+                {(n.personality || n.appearance || (n.wares && n.wares.length > 0)) && (
+                  <div className="w-full text-[10px] text-dnd-parchment/60 space-y-0.5">
+                    {n.personality && <div>🎭 {n.personality}</div>}
+                    {n.appearance && <div>👁 {n.appearance}</div>}
+                    {n.wares && n.wares.length > 0 && (
+                      <div className="pt-1">
+                        <span className="text-dnd-gold/80 font-bold">🛒 Wares: </span>
+                        {n.wares.map((w) => `${w.name} (${w.price} gp ×${w.qty})`).join(' • ')}
+                        {onShareShop && (
+                          <button
+                            className="text-[10px] dnd-btn px-2 py-0.5 ml-2"
+                            title="Show this shop to the players"
+                            onClick={() => onShareShop(n)}
+                          >
+                            Share Shop
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

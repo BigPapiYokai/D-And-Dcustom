@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 
-const GRID_SIZE = 20;
 const CELL = 40;
 
 export default function MapGrid({
@@ -12,7 +11,10 @@ export default function MapGrid({
   onDraw,
   drawnWalls,
   setDrawnWalls,
+  gridSize = 20,
+  showGrid = true,
 }) {
+  const GRID_SIZE = gridSize || 20;
   const [prompt, setPrompt] = useState('');
   const [selectedToken, setSelectedToken] = useState(null);
   const [drawMode, setDrawMode] = useState(null); // 'wall' | 'terrain' | null
@@ -54,7 +56,7 @@ export default function MapGrid({
       }
     });
     setRevealedCells(revealed);
-  }, [tokens, fogEnabled]);
+  }, [tokens, fogEnabled, GRID_SIZE]);
 
   const handlePrompt = (e) => {
     e.preventDefault();
@@ -205,9 +207,13 @@ export default function MapGrid({
           width: GRID_SIZE * CELL,
           height: GRID_SIZE * CELL,
           backgroundImage: background
-            ? `url(${background}), linear-gradient(#d4c0a3 1px, transparent 1px), linear-gradient(90deg, #d4c0a3 1px, transparent 1px)`
-            : `linear-gradient(#d4c0a3 1px, transparent 1px), linear-gradient(90deg, #d4c0a3 1px, transparent 1px)`,
-          backgroundSize: background ? 'cover, 40px 40px, 40px 40px' : '40px 40px, 40px 40px',
+            ? showGrid
+              ? `url(${background}), linear-gradient(#d4c0a3 1px, transparent 1px), linear-gradient(90deg, #d4c0a3 1px, transparent 1px)`
+              : `url(${background})`
+            : showGrid
+              ? `linear-gradient(#d4c0a3 1px, transparent 1px), linear-gradient(90deg, #d4c0a3 1px, transparent 1px)`
+              : 'none',
+          backgroundSize: background ? (showGrid ? 'cover, 40px 40px, 40px 40px' : 'cover') : '40px 40px, 40px 40px',
           backgroundPosition: background ? 'center' : '',
           backgroundRepeat: background ? 'no-repeat' : '',
         }}
@@ -296,6 +302,8 @@ export default function MapGrid({
               }}
             >
               <div
+                title={t.label}
+                style={t.color ? { backgroundColor: `${t.color}99`, borderColor: t.color } : undefined}
                 className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold shadow-lg border-2 overflow-hidden relative ${
                   selectedToken?.id === t.id ? 'ring-2 ring-dnd-gold' : ''
                 } ${t.type === 'player' ? 'bg-dnd-blue text-white border-dnd-blue' : 'bg-dnd-red text-white border-dnd-red'}`}
@@ -309,6 +317,8 @@ export default function MapGrid({
                       e.target.style.display = 'none';
                     }}
                   />
+                ) : t.emoji ? (
+                  <span className="text-2xl leading-none" aria-label={t.label}>{t.emoji}</span>
                 ) : (
                   t.label
                 )}

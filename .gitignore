@@ -29,8 +29,9 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Data (SQLite DB - generated at runtime)
-data/
+# Data (SQLite DB - generated at runtime; root-level only, so the
+# app's reference content in src/data/ is still tracked)
+/data/
 
 # Icon generation script
 generate-icons.js

@@ -296,6 +296,35 @@ ipcMain.handle('host-session', async () => {
       });
     });
 
+    // Map sync: DM broadcasts tokens/fog/background; players receive them.
+    socket.on('map:tokens', (payload) => {
+      io.emit('map:tokens', payload);
+    });
+
+    socket.on('map:fog', (payload) => {
+      io.emit('map:fog', payload);
+    });
+
+    socket.on('map:state', (payload) => {
+      io.emit('map:state', payload);
+    });
+
+    // Vendor shops: DM shares wares with players; a player buying relays
+    // back to everyone (including the DM, who logs it in chat).
+    socket.on('shop:wares', (payload) => {
+      io.emit('shop:wares', payload);
+    });
+
+    socket.on('shop:buy', ({ item, npcName, price }) => {
+      const me = session.players.get(socket.id);
+      io.emit('shop:buy', {
+        item, npcName, price,
+        buyer: me ? me.name : socket.id,
+        buyerId: socket.id,
+        ts: Date.now(),
+      });
+    });
+
     socket.on('disconnect', () => {
       const me = session.players.get(socket.id);
       const name = me ? me.name : socket.id;

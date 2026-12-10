@@ -5,14 +5,19 @@ import CharacterSheet from './CharacterSheet';
 import PlayerChat from './PlayerChat';
 import PlayerMapView from './PlayerMapView';
 import MacroBar from './MacroBar';
+import Compendium from './Compendium';
 
-export default function PlayerView({ players, dmId, me, myName, character, onLeave }) {
+export default function PlayerView({ players, dmId, me, myName, character, onLeave, settings, onOpenSettings, equipment, onAddEquipment }) {
   const mePlayer = players.find((p) => p.id === me);
   const [skillCheck, setSkillCheck] = useState(null); // active check popup
   const [chatHistory, setChatHistory] = useState([]);
   const [diceResults, setDiceResults] = useState([]);
   const [mapTokens, setMapTokens] = useState([]);
   const [mapFog, setMapFog] = useState(true);
+  const [mapState, setMapState] = useState({ background: '', gridSize: 20 });
+  const [shop, setShop] = useState(null); // { npcName, wares: [{name, price, qty}] }
+  const [shopMsg, setShopMsg] = useState('');
+  const [showCodex, setShowCodex] = useState(false);
 
   useEffect(() => {
     const subs = [];
@@ -62,9 +67,31 @@ export default function PlayerView({ players, dmId, me, myName, character, onLea
 
     // Map state from DM
     subs.push(
-      on('map:tokens', ({ tokens, fogEnabled }) => {
+      on('map:tokens', ({ tokens, fogEnabled, gridSize }) => {
         setMapTokens(tokens);
         setMapFog(fogEnabled);
+        if (gridSize) setMapState((prev) => ({ ...prev, gridSize }));
+      })
+    );
+
+    subs.push(
+      on('map:state', ({ background, gridSize, fogEnabled }) => {
+        setMapState({ background: background || '', gridSize: gridSize || 20 });
+        if (fogEnabled !== undefined) setMapFog(fogEnabled);
+      })
+    );
+
+    subs.push(
+      on('map:fog', ({ fogEnabled }) => {
+        if (fogEnabled !== undefined) setMapFog(fogEnabled);
+      })
+    );
+
+    // Vendor shop shared by the DM
+    subs.push(
+      on('shop:wares', (payload) => {
+        setShop(payload);
+        setShopMsg('');
       })
     );
 
@@ -87,6 +114,53 @@ export default function PlayerView({ players, dmId, me, myName, character, onLea
       characterId: character ? character.id : null,
     });
     setSkillCheck(null);
+  };
+
+  // Fog-of-war reveal for the player's map: every cell when fog is off,
+  // otherwise a vision radius around each token (player 3, NPC 2).
+  const gridSize = mapState.gridSize || 20;
+  const revealedCells = (() => {
+    const cells = new Set();
+    if (!mapFog) {
+      for (let x = 0; x < gridSize; x++) for (let y = 0; y < gridSize; y++) cells.add(`${x},${y}`);
+      return cells;
+    }
+    mapTokens.forEach((t) => {
+      const vision = t.type === 'player' ? 3 : 2;
+      for (let dx = -vision; dx <= vision; dx++) {
+        for (let dy = -vision; dy <= vision; dy++) {
+          const x = t.x + dx;
+          const y = t.y + dy;
+          if (x >= 0 && x < gridSize && y >= 0 && y < gridSize && dx * dx + dy * dy <= vision * vision) {
+            cells.add(`${x},${y}`);
+          }
+        }
+      }
+    });
+    return cells;
+  })();
+
+  const handleBuy = (ware) => {
+    if (!shop) return;
+    emit('shop:buy', { item: ware.name, npcName: shop.npcName, price: ware.price });
+    if (character && onAddEquipment) {
+      onAddEquipment({
+        name: ware.name,
+        type: 'Purchased',
+        weight: 0,
+        value: ware.price,
+        quantity: 1,
+        notes: `Bought from ${shop.npcName} for ${ware.price} gp`,
+      });
+    }
+    setShopMsg(character ? `Bought ${ware.name} — added to ${character.name}'s gear.` : `Bought ${ware.name} (no character selected, so it was not added to gear).`);
+    setShop((prev) => {
+      if (!prev) return prev;
+      const wares = prev.wares
+        .map((w) => (w.name === ware.name ? { ...w, qty: Math.max(0, (w.qty || 1) - 1) } : w))
+        .filter((w) => w.qty > 0);
+      return { ...prev, wares };
+    });
   };
 
   const handleRollMacro = (macro) => {
@@ -112,7 +186,17 @@ export default function PlayerView({ players, dmId, me, myName, character, onLea
             {character ? ` • ${character.name}` : ''}
           </p>
         </div>
-        <button className="dnd-btn danger px-4" onClick={onLeave}>Leave Session</button>
+        <div className="flex gap-2">
+          <button className="dnd-btn secondary px-3" onClick={() => setShowCodex(true)} title="Open the Adventurer's Codex (spells, gear, conditions)">
+            📚 Codex
+          </button>
+          {onOpenSettings && (
+            <button className="dnd-btn secondary px-3" onClick={onOpenSettings} title="Open settings">
+              ⚙ Settings
+            </button>
+          )}
+          <button className="dnd-btn danger px-4" onClick={onLeave}>Leave Session</button>
+        </div>
       </header>
 
       <main className="flex-1 relative p-6 overflow-y-auto">
@@ -158,7 +242,7 @@ export default function PlayerView({ players, dmId, me, myName, character, onLea
             </div>
             <CharacterSheet
               character={character}
-              equipment={[]}
+              equipment={equipment || []}
               onUpdate={() => {}}
               onDelete={() => {}}
             />
@@ -167,12 +251,18 @@ export default function PlayerView({ players, dmId, me, myName, character, onLea
 
         {/* Player Chat */}
         <div className="relative z-10 mt-4 card max-w-lg mx-auto">
-          <PlayerChat players={players} me={me} myName={name} />
+          <PlayerChat players={players} me={me} myName={myName} />
         </div>
 
         {/* Player Map (revealed only) */}
         <div className="relative z-10 mt-4 card max-w-xl mx-auto">
-          <PlayerMapView tokens={mapTokens} />
+          <PlayerMapView
+            tokens={mapTokens}
+            revealedCells={revealedCells}
+            background={mapState.background}
+            gridSize={gridSize}
+            showGrid={settings?.showGrid !== false}
+          />
         </div>
 
         {/* Macros */}
@@ -229,6 +319,49 @@ export default function PlayerView({ players, dmId, me, myName, character, onLea
           </div>
         </div>
       </footer>
+
+      {/* Vendor shop modal (shared by the DM) */}
+      {shop && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="bg-dnd-dark border-2 border-dnd-gold rounded-lg shadow-2xl max-w-md w-full max-h-[85vh] flex flex-col">
+            <div className="flex justify-between items-center p-4 border-b border-dnd-gold/30">
+              <div>
+                <h2 className="text-xl font-serif font-bold text-dnd-gold">🛒 {shop.npcName}&apos;s Shop</h2>
+                <p className="text-xs text-dnd-parchment/50">
+                  {character ? `Purchases go to ${character.name}'s gear.` : 'Select a character to add purchases to gear.'}
+                </p>
+              </div>
+              <button className="dnd-btn secondary px-3 py-1 text-xs" onClick={() => setShop(null)}>Close</button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+              {shopMsg && (
+                <div className="p-2 rounded bg-dnd-green/20 border border-dnd-green/50 text-dnd-green text-sm">{shopMsg}</div>
+              )}
+              {(!shop.wares || shop.wares.length === 0) && (
+                <p className="text-dnd-parchment/50 italic text-sm">Sold out — nothing left to buy.</p>
+              )}
+              {(shop.wares || []).map((w) => (
+                <div key={w.name} className="flex items-center justify-between gap-2 p-2 rounded border border-dnd-gold/20 bg-black/20">
+                  <div>
+                    <span className="font-medium text-dnd-parchment">{w.name}</span>
+                    <span className="text-xs text-dnd-gold/80 ml-2">{w.price} gp</span>
+                    <span className="text-[10px] text-dnd-parchment/50 ml-2">×{w.qty} in stock</span>
+                  </div>
+                  <button className="text-xs dnd-btn px-3 py-1" onClick={() => handleBuy(w)}>Buy</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showCodex && (
+        <Compendium
+          onClose={() => setShowCodex(false)}
+          character={character}
+          onAddGear={onAddEquipment}
+        />
+      )}
 
       {/* Skill check popup modal */}
       {skillCheck && character && (

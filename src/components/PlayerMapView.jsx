@@ -1,9 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
 
-const GRID_SIZE = 20;
 const CELL = 40;
 
-export default function PlayerMapView({ tokens, revealedCells }) {
+export default function PlayerMapView({ tokens, revealedCells, background, gridSize = 20, showGrid = true }) {
+  const GRID_SIZE = gridSize || 20;
   const [selectedToken, setSelectedToken] = useState(null);
   const canvasRef = useRef(null);
 
@@ -42,8 +42,16 @@ export default function PlayerMapView({ tokens, revealedCells }) {
         style={{
           width: GRID_SIZE * CELL,
           height: GRID_SIZE * CELL,
-          backgroundImage: `linear-gradient(#d4c0a3 1px, transparent 1px), linear-gradient(90deg, #d4c0a3 1px, transparent 1px)`,
-          backgroundSize: `${CELL}px ${CELL}px`,
+          backgroundImage: background
+            ? showGrid
+              ? `url(${background}), linear-gradient(#d4c0a3 1px, transparent 1px), linear-gradient(90deg, #d4c0a3 1px, transparent 1px)`
+              : `url(${background})`
+            : showGrid
+              ? `linear-gradient(#d4c0a3 1px, transparent 1px), linear-gradient(90deg, #d4c0a3 1px, transparent 1px)`
+              : 'none',
+          backgroundSize: background ? (showGrid ? 'cover, 40px 40px, 40px 40px' : 'cover') : `${CELL}px ${CELL}px`,
+          backgroundPosition: background ? 'center' : '',
+          backgroundRepeat: background ? 'no-repeat' : '',
         }}
       >
         {/* Fog overlay - unrevealed cells */}
@@ -86,11 +94,13 @@ export default function PlayerMapView({ tokens, revealedCells }) {
               }}
             >
               <div
+                title={t.label}
+                style={t.color ? { backgroundColor: `${t.color}99`, borderColor: t.color } : undefined}
                 className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold shadow-lg border-2 ${
                   selectedToken?.id === t.id ? 'ring-2 ring-dnd-gold' : ''
                 } ${t.type === 'player' ? 'bg-dnd-blue text-white border-dnd-blue' : 'bg-dnd-red text-white border-dnd-red'}`}
               >
-                {t.label}
+                {t.emoji ? <span className="text-2xl leading-none">{t.emoji}</span> : t.label}
               </div>
             </div>
           );

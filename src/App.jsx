@@ -6,6 +6,17 @@ import DMView from './components/DMView';
 import CampaignList from './components/CampaignList';
 import CharactersPage from './components/CharactersPage';
 import NotesPage from './components/NotesPage';
+import SettingsModal from './components/SettingsModal';
+
+const DEFAULT_SETTINGS = { defaultFog: true, showGrid: true, confirmLeave: true, reduceMotion: false };
+
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem('dnd:settings');
+    if (raw) return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+  } catch { /* fall through to defaults */ }
+  return { ...DEFAULT_SETTINGS };
+}
 
 const VIEWS = {
   LOBBY: 'lobby',
@@ -35,6 +46,20 @@ export default function App() {
   const [equipment, setEquipment] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedCharId, setSelectedCharId] = useState(null); // character chosen for this session
+
+  // Settings (persisted locally) + modal visibility
+  const [settings, setSettings] = useState(loadSettings);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+
+  useEffect(() => {
+    try { localStorage.setItem('dnd:settings', JSON.stringify(settings)); } catch { /* ignore */ }
+  }, [settings]);
+
+  const handleLeaveRequest = () => {
+    if (settings.confirmLeave) setShowLeaveConfirm(true);
+    else handleLeave();
+  };
 
   // ---- Socket listeners ----
   useEffect(() => {
@@ -289,7 +314,7 @@ export default function App() {
   const myCharacter = characters.find((c) => c.id === selectedCharId);
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className={`min-h-screen flex flex-col ${settings.reduceMotion ? 'reduce-motion' : ''}`}>
       {view === VIEWS.LOBBY && (
         <Lobby
           name={name}
@@ -313,8 +338,9 @@ export default function App() {
           onRole={handleRole}
           onClearRole={handleClearRole}
           onContinue={handleContinue}
-          onLeave={handleLeave}
+          onLeave={handleLeaveRequest}
           isElectron={!!window.electronAPI}
+          onOpenSettings={() => setShowSettings(true)}
         />
       )}
 
@@ -328,7 +354,10 @@ export default function App() {
               </p>
             </div>
             <div className="flex gap-2">
-              <button className="dnd-btn secondary px-4" onClick={handleLeave}>
+              <button className="dnd-btn secondary px-4" onClick={() => setShowSettings(true)}>
+                ⚙ Settings
+              </button>
+              <button className="dnd-btn secondary px-4" onClick={handleLeaveRequest}>
                 Back to Lobby
               </button>
               {selectedCampaign && (
@@ -404,7 +433,9 @@ export default function App() {
           me={me}
           myName={name}
           characters={characters}
-          onLeave={handleLeave}
+          onLeave={handleLeaveRequest}
+          settings={settings}
+          onOpenSettings={() => setShowSettings(true)}
         />
       )}
 
@@ -415,8 +446,44 @@ export default function App() {
           me={me}
           myName={name}
           character={myCharacter}
-          onLeave={handleLeave}
+          onLeave={handleLeaveRequest}
+          settings={settings}
+          onOpenSettings={() => setShowSettings(true)}
+          equipment={equipment}
+          onAddEquipment={(data) => handleUpdateEquipment('new', data)}
         />
+      )}
+
+      {showSettings && (
+        <SettingsModal
+          settings={settings}
+          onChange={setSettings}
+          onClose={() => setShowSettings(false)}
+          onStartTutorial={() => {
+            setShowSettings(false);
+            window.dispatchEvent(new CustomEvent('dnd:start-tour'));
+          }}
+        />
+      )}
+
+      {showLeaveConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="bg-dnd-dark border-2 border-dnd-gold rounded-lg p-6 shadow-2xl max-w-md w-full">
+            <h2 className="text-xl font-serif font-bold text-dnd-gold mb-2">Leave Session?</h2>
+            <p className="text-dnd-parchment/70 text-sm mb-4">
+              You are about to leave the session and disconnect. Unsaved in-game state on the map will be lost. Continue?
+            </p>
+            <div className="flex gap-2 justify-end">
+              <button className="dnd-btn secondary px-4" onClick={() => setShowLeaveConfirm(false)}>Cancel</button>
+              <button
+                className="dnd-btn danger px-4"
+                onClick={() => { setShowLeaveConfirm(false); handleLeave(); }}
+              >
+                Leave Session
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

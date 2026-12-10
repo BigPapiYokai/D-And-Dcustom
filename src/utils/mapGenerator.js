@@ -4,9 +4,9 @@
 // as a data URL ready to use as a page background. Everything is snapped to
 // the 40px cell grid so movement squares line up with the drawing.
 
-const SIZE = 800;
 const CELL = 40;
-const CELLS = 20;
+// SIZE and CELLS are derived per-call from options.gridSize (20 or 40),
+// so generated maps match the page's grid exactly (800px or 1600px).
 
 function hashSeed(str) {
   let h = 2166136261;
@@ -35,14 +35,17 @@ export function detectBiome(promptText) {
   if (/desert|sand|dune|oasis|badlands/.test(p)) return 'desert';
   if (/snow|tundra|frost|ice|glacier/.test(p)) return 'snow';
   if (/swamp|bog|marsh|fen\b/.test(p)) return 'swamp';
-  if (/town|village|city|hamlet|market square/.test(p)) return 'town';
+  if (/city|metropolis|capital/.test(p)) return 'city';
+  if (/town|village|hamlet|market square/.test(p)) return 'town';
   if (/castle|fort|keep|tower|bastion/.test(p)) return 'castle';
   if (/ship|boat|deck|pirate|galley/.test(p)) return 'ship';
   if (/mountain|peak|cliff|highland/.test(p)) return 'mountain';
   return 'dungeon';
 }
 
-export function generateMapBackground(promptText, seed) {
+export function generateMapBackground(promptText, seed, options = {}) {
+  const CELLS = options && options.gridSize ? options.gridSize : 20;
+  const SIZE = CELLS * CELL;
   const biome = detectBiome(promptText);
   const seedNum = (seed !== undefined ? seed : hashSeed(promptText || biome)) >>> 0;
   const R = mulberry32(seedNum);
@@ -150,8 +153,8 @@ export function generateMapBackground(promptText, seed) {
     }
     if (isCave) {
       // pool + crystals + stalactites
-      ellipse(400, 420, 150, 80, '#274b5e');
-      ellipse(400, 420, 110, 55, '#32617a');
+      ellipse(SIZE / 2, SIZE * 0.525, 150, 80, '#274b5e');
+      ellipse(SIZE / 2, SIZE * 0.525, 110, 55, '#32617a');
       for (let i = 0; i < 7; i++) {
         const cx = cell() * CELL + 20;
         poly(`${cx},${ri(0, 90)} ${cx - 14},${ri(60, 140)} ${cx + 14},${ri(60, 140)}`, 'rgba(190,185,200,0.5)');
@@ -203,14 +206,14 @@ export function generateMapBackground(promptText, seed) {
     rect(40, 40, 320, 80, '#4a3113', 'stroke="#241505" stroke-width="4"');
     rect(40, 40, 320, 22, '#8a6a3b');
     // fireplace (right wall)
-    rect(700, 280, 70, 200, '#6f6a63', 'stroke="#3d3833" stroke-width="4"');
-    circle(735, 380, 26, '#ff7a1e');
-    circle(735, 380, 14, '#ffc23d');
+    rect(SIZE - 100, SIZE * 0.35, 70, 200, '#6f6a63', 'stroke="#3d3833" stroke-width="4"');
+    circle(SIZE - 65, SIZE * 0.475, 26, '#ff7a1e');
+    circle(SIZE - 65, SIZE * 0.475, 14, '#ffc23d');
     // tables + chairs + mugs
     const tables = 4 + ri(0, 2);
     for (let i = 0; i < tables; i++) {
-      const tx = ri(1, 16) * CELL + 20;
-      const ty = ri(4, 17) * CELL + 20;
+      const tx = ri(1, Math.max(2, CELLS - 4)) * CELL + 20;
+      const ty = ri(4, Math.max(5, CELLS - 3)) * CELL + 20;
       rect(tx - 55, ty - 35, 110, 70, '#7d5a33', 'stroke="#3d2710" stroke-width="3"');
       rect(tx - 55, ty - 35, 110, 18, '#93703f');
       circle(tx - 55, ty - 10, 11, '#5d4020');
@@ -219,10 +222,10 @@ export function generateMapBackground(promptText, seed) {
       circle(tx + 25, ty + 12, 5, '#e8ddc0');
       circle(tx + 15, ty - 12, 5, '#e8ddc0');
     }
-    barrel(80, 700);
-    barrel(150, 640);
-    rect(430, 600, 240, 120, '#7d2a2a', 'opacity="0.8"');
-    rect(430, 600, 240, 120, 'none', 'stroke="#c9a227" stroke-width="3"');
+    barrel(80, SIZE - 100);
+    barrel(150, SIZE - 160);
+    rect(SIZE * 0.54, SIZE * 0.75, 240, 120, '#7d2a2a', 'opacity="0.8"');
+    rect(SIZE * 0.54, SIZE * 0.75, 240, 120, 'none', 'stroke="#c9a227" stroke-width="3"');
   } else if (biome === 'desert') {
     rect(0, 0, SIZE, SIZE, '#d9b877');
     for (let i = 0; i < 40; i++) {
@@ -243,18 +246,18 @@ export function generateMapBackground(promptText, seed) {
     circle(bx - 4, by - 3, 3, '#2b2418');
     circle(bx + 4, by - 3, 3, '#2b2418');
     if (/oasis/.test((promptText || '').toLowerCase())) {
-      ellipse(400, 400, 130, 80, '#3a7ca5');
-      ellipse(400, 400, 90, 52, '#54a3c9');
-      tree(280, 340, 1.2);
-      tree(520, 450, 1.1);
+      ellipse(SIZE / 2, SIZE / 2, 130, 80, '#3a7ca5');
+      ellipse(SIZE / 2, SIZE / 2, 90, 52, '#54a3c9');
+      tree(SIZE * 0.35, SIZE * 0.425, 1.2);
+      tree(SIZE * 0.65, SIZE * 0.5625, 1.1);
     }
   } else if (biome === 'snow') {
     rect(0, 0, SIZE, SIZE, '#dde5ec');
     for (let i = 0; i < 50; i++) {
       ellipse(cell() * CELL, cell() * CELL, ri(40, 110), ri(16, 44), pick(['rgba(255,255,255,0.5)', 'rgba(170,190,210,0.35)']));
     }
-    ellipse(560, 240, 120, 70, '#a8c8dd'); // frozen pond
-    ellipse(560, 240, 70, 40, '#c4dcea');
+    ellipse(SIZE * 0.7, SIZE * 0.3, 120, 70, '#a8c8dd'); // frozen pond
+    ellipse(SIZE * 0.7, SIZE * 0.3, 70, 40, '#c4dcea');
     for (let i = 0; i < 16; i++) pineSnow(cell() * CELL + 20, cell() * CELL + 20);
     for (let i = 0; i < 8; i++) rock(cell() * CELL + 20, cell() * CELL + 20, 0.8);
     // footprint trail
@@ -290,21 +293,107 @@ export function generateMapBackground(promptText, seed) {
       if (x > 2 && R() > 0.6) py = Math.max(2, Math.min(CELLS - 3, py + (R() > 0.5 ? 1 : -1)));
       rect(x * CELL, py * CELL + 8, 38, 24, '#7a5c38', 'stroke="#4a3517" stroke-width="2"');
     }
+  } else if (biome === 'city') {
+    const ptxt = (promptText || '').toLowerCase();
+    // ground: streets will be drawn over a muted cobble/grass base
+    rect(0, 0, SIZE, SIZE, '#7a7a5e');
+    for (let i = 0; i < 60; i++) ellipse(cell() * CELL, cell() * CELL, ri(24, 70), ri(14, 36), 'rgba(140,140,100,0.25)');
+    // road grid: avenues every 8 cells (2 cells wide), plus a ring road feel
+    const roadAt = [];
+    for (let g = 7; g < CELLS; g += 8) roadAt.push(g);
+    for (const g of roadAt) {
+      rect(g * CELL - CELL, 0, CELL * 2, SIZE, '#9d8a66');
+      rect(0, g * CELL - CELL, SIZE, CELL * 2, '#9d8a66');
+    }
+    const isRoad = (cx, cy) => roadAt.some((g) => Math.abs(cx - g) <= 1 || Math.abs(cy - g) <= 1);
+    // central plaza (about 10x10 cells) with a fountain
+    const half = Math.floor(CELLS / 2);
+    const plazaHalf = Math.max(3, Math.floor(CELLS / 4));
+    rect((half - plazaHalf) * CELL, (half - plazaHalf) * CELL, plazaHalf * 2 * CELL, plazaHalf * 2 * CELL, '#b3a284', 'stroke="#6e5f43" stroke-width="4"');
+    circle(SIZE / 2, SIZE / 2, 90, '#8d8578', 'stroke="#4a443c" stroke-width="6"');
+    circle(SIZE / 2, SIZE / 2, 62, '#3a7ca5');
+    circle(SIZE / 2, SIZE / 2, 34, '#54a3c9');
+    circle(SIZE / 2, SIZE / 2, 12, '#e8ddc0');
+    // city blocks: houses filling the blocks between roads
+    for (let bx = 1; bx < CELLS - 1; bx += 3) {
+      for (let by = 1; by < CELLS - 1; by += 3) {
+        const cx = bx * CELL + 20;
+        const cy = by * CELL + 20;
+        if (isRoad(bx, by)) continue;
+        if (Math.abs(bx - half) <= plazaHalf && Math.abs(by - half) <= plazaHalf) continue;
+        const roll = R();
+        if (roll < 0.12) {
+          // little park patch
+          rect(bx * CELL, by * CELL, CELL * 2, CELL * 2, '#4a6b35');
+          tree(cx + 10, cy + 10, 0.8);
+          tree(cx - 20, cy - 14, 0.7);
+          continue;
+        }
+        if (roll < 0.3) continue; // empty lot / yard
+        // house: walls, roof, door, windows
+        const wall = pick(['#cbb98f', '#cdbb96', '#c4a87e', '#d8c8a8', '#b8a888']);
+        const roof = pick(['#8a3b2a', '#6b4a2b', '#7d5a33', '#5d4a3a']);
+        rect(cx - 46, cy - 16, 92, 72, wall, 'stroke="#4a3520" stroke-width="3"');
+        poly(`${cx - 60},${cy - 14} ${cx},${cy - 56} ${cx + 60},${cy - 14}`, roof);
+        rect(cx - 10, cy + 24, 20, 32, '#4a2f16');
+        rect(cx - 34, cy + 8, 18, 18, '#ffe9a8', 'stroke="#4a2f16" stroke-width="2"');
+        rect(cx + 16, cy + 8, 18, 18, '#ffe9a8', 'stroke="#4a2f16" stroke-width="2"');
+      }
+    }
+    // market stalls around the plaza
+    if (/market|stall|fair|bazaar/.test(ptxt)) {
+      const stalls = 6;
+      for (let i = 0; i < stalls; i++) {
+        const ang = (i / stalls) * Math.PI * 2 + 0.4;
+        const sx = SIZE / 2 + Math.cos(ang) * plazaHalf * CELL * 0.78;
+        const sy = SIZE / 2 + Math.sin(ang) * plazaHalf * CELL * 0.78;
+        rect(sx - 34, sy - 6, 68, 36, '#7a4a2a');
+        poly(`${sx - 44},${sy - 4} ${sx},${sy - 38} ${sx + 44},${sy - 4}`, pick(['#b03a3a', '#3a6ea5', '#c9a227', '#3e7a3a']));
+      }
+    }
+    // city walls with gates (only when asked, or on very large city maps)
+    if (/wall|walled|fortif/.test(ptxt) || CELLS >= 40) {
+      rect(20, 20, SIZE - 40, SIZE - 40, 'none', 'stroke="#6f675c" stroke-width="26"');
+      rect(20, 20, SIZE - 40, SIZE - 40, 'none', 'stroke="#4a4238" stroke-width="4"');
+      // corner towers
+      for (const [tx, ty] of [[34, 34], [SIZE - 34, 34], [34, SIZE - 34], [SIZE - 34, SIZE - 34]]) {
+        circle(tx, ty, 34, '#7d766a', 'stroke="#2c2822" stroke-width="5"');
+      }
+      // gates: clear the wall stroke at the mid points, draw gate posts + road
+      for (const [gx, gy, horiz] of [[SIZE / 2, 20, true], [SIZE / 2, SIZE - 20, true], [20, SIZE / 2, false], [SIZE - 20, SIZE / 2, false]]) {
+        if (horiz) {
+          rect(gx - 50, 0, 100, 42, '#7a7a5e');
+          rect(gx - 42, 0, 84, 42, '#9d8a66');
+        } else {
+          rect(0, gy - 50, 42, 100, '#7a7a5e');
+          rect(0, gy - 42, 42, 84, '#9d8a66');
+        }
+        circle(gx + (horiz ? -58 : 0), gy + (horiz ? 0 : -58), 15, '#7d766a', 'stroke="#2c2822" stroke-width="4"');
+        circle(gx + (horiz ? 58 : 0), gy + (horiz ? 0 : 58), 15, '#7d766a', 'stroke="#2c2822" stroke-width="4"');
+      }
+    }
+    // scattered street trees and lamps
+    for (let i = 0; i < 14; i++) {
+      const cx = cell() * CELL + 20;
+      const cy = cell() * CELL + 20;
+      if (R() > 0.5) tree(cx, cy, 0.75);
+      else { circle(cx, cy, 5, '#ffcc55'); circle(cx, cy, 11, 'rgba(255,204,85,0.28)'); }
+    }
   } else if (biome === 'town') {
     rect(0, 0, SIZE, SIZE, '#4a6b35');
     for (let i = 0; i < 40; i++) ellipse(cell() * CELL, cell() * CELL, ri(24, 70), ri(14, 36), 'rgba(120,160,80,0.25)');
     // roads
-    rect(0, 360, SIZE, 80, '#9d8058');
-    rect(360, 0, 80, SIZE, '#9d8058');
-    rect(360, 360, 80, 80, '#8a6f47');
+    rect(0, SIZE / 2 - 40, SIZE, 80, '#9d8058');
+    rect(SIZE / 2 - 40, 0, 80, SIZE, '#9d8058');
+    rect(SIZE / 2 - 40, SIZE / 2 - 40, 80, 80, '#8a6f47');
     // well in square
-    circle(400, 400, 26, '#8d8578', 'stroke="#4a443c" stroke-width="5"');
-    circle(400, 400, 15, '#2c4a5e');
+    circle(SIZE / 2, SIZE / 2, 26, '#8d8578', 'stroke="#4a443c" stroke-width="5"');
+    circle(SIZE / 2, SIZE / 2, 15, '#2c4a5e');
     const houses = 6;
     for (let i = 0; i < houses; i++) {
-      const hx = ri(0, 15) * CELL + 20;
-      const hy = pick([ri(0, 6), ri(13, 17)]) * CELL + 20;
-      if (hx > 320 && hx < 480 && hy > 320 && hy < 480) continue;
+      const hx = ri(1, Math.max(2, CELLS - 5)) * CELL + 20;
+      const hy = pick([ri(0, Math.max(1, Math.floor(CELLS * 0.3))), ri(Math.floor(CELLS * 0.65), CELLS - 3)]) * CELL + 20;
+      if (hx > SIZE / 2 - 80 && hx < SIZE / 2 + 80 && hy > SIZE / 2 - 80 && hy < SIZE / 2 + 80) continue;
       rect(hx - 45, hy - 15, 90, 70, pick(['#cbb98f', '#cdbb96', '#c4a87e', '#d8c8a8']));
       poly(`${hx - 58},${hy - 12} ${hx},${hy - 52} ${hx + 58},${hy - 12}`, pick(['#8a3b2a', '#6b4a2b', '#7d5a33']));
       rect(hx - 10, hy + 22, 20, 32, '#4a2f16');
@@ -313,9 +402,9 @@ export function generateMapBackground(promptText, seed) {
     }
     if (/market|stall|fair/.test((promptText || '').toLowerCase())) {
       for (let i = 0; i < 4; i++) {
-        const sx = 480 + i * 80;
-        rect(sx - 30, 300, 60, 34, '#7a4a2a');
-        poly(`${sx - 38},${300} ${sx},${268} ${sx + 38},${300}`, pick(['#b03a3a', '#3a6ea5', '#c9a227']));
+        const sx = SIZE / 2 + 80 + i * 80;
+        rect(sx - 30, SIZE * 0.375, 60, 34, '#7a4a2a');
+        poly(`${sx - 38},${SIZE * 0.375} ${sx},${SIZE * 0.375 - 32} ${sx + 38},${SIZE * 0.375}`, pick(['#b03a3a', '#3a6ea5', '#c9a227']));
       }
     }
   } else if (biome === 'castle') {
@@ -324,13 +413,13 @@ export function generateMapBackground(promptText, seed) {
       if ((x + y) % 2 === 0) rect(x * CELL, y * CELL, CELL, CELL, 'rgba(255,255,255,0.04)');
     }
     // keep
-    rect(300, 280, 200, 200, '#6f675c', 'stroke="#2c2822" stroke-width="8"');
-    poly(`${300},${280} ${400},${210} ${500},${280}`, '#4a4238');
-    rect(382, 410, 36, 70, '#241a10');
-    rect(325, 315, 24, 30, '#ffe9a8');
-    rect(452, 315, 24, 30, '#ffe9a8');
+    rect(SIZE / 2 - 100, SIZE / 2 - 120, 200, 200, '#6f675c', 'stroke="#2c2822" stroke-width="8"');
+    poly(`${SIZE / 2 - 100},${SIZE / 2 - 120} ${SIZE / 2},${SIZE / 2 - 190} ${SIZE / 2 + 100},${SIZE / 2 - 120}`, '#4a4238');
+    rect(SIZE / 2 - 18, SIZE / 2 + 10, 36, 70, '#241a10');
+    rect(SIZE / 2 - 75, SIZE / 2 - 85, 24, 30, '#ffe9a8');
+    rect(SIZE / 2 + 52, SIZE / 2 - 85, 24, 30, '#ffe9a8');
     // corner towers
-    for (const [tx, ty] of [[70, 70], [730, 70], [70, 730], [730, 730]]) {
+    for (const [tx, ty] of [[70, 70], [SIZE - 70, 70], [70, SIZE - 70], [SIZE - 70, SIZE - 70]]) {
       circle(tx, ty, 52, '#6f675c', 'stroke="#2c2822" stroke-width="6"');
       circle(tx, ty, 30, '#7d766a');
       for (let a = 0; a < 8; a++) {
@@ -339,18 +428,18 @@ export function generateMapBackground(promptText, seed) {
       }
     }
     // curtain walls
-    rect(70, 52, 660, 24, '#6f675c');
-    rect(70, 724, 660, 24, '#6f675c');
-    rect(52, 70, 24, 660, '#6f675c');
-    rect(724, 70, 24, 660, '#6f675c');
+    rect(70, 52, SIZE - 140, 24, '#6f675c');
+    rect(70, SIZE - 76, SIZE - 140, 24, '#6f675c');
+    rect(52, 70, 24, SIZE - 140, '#6f675c');
+    rect(SIZE - 76, 70, 24, SIZE - 140, '#6f675c');
     // gate + path
-    rect(360, 0, 80, 120, '#9d8058');
-    rect(370, 640, 60, 160, '#9d8058');
+    rect(SIZE / 2 - 40, 0, 80, 120, '#9d8058');
+    rect(SIZE / 2 - 30, SIZE - 160, 60, 160, '#9d8058');
     // banners
-    rect(340, 230, 26, 70, '#8b1f1f');
-    rect(434, 230, 26, 70, '#8b1f1f');
+    rect(SIZE / 2 - 60, SIZE / 2 - 170, 26, 70, '#8b1f1f');
+    rect(SIZE / 2 + 34, SIZE / 2 - 170, 26, 70, '#8b1f1f');
     if (/moat/.test((promptText || '').toLowerCase())) {
-      rect(110, 110, 580, 580, 'none', 'stroke="#3a6ea5" stroke-width="26"');
+      rect(110, 110, SIZE - 220, SIZE - 220, 'none', 'stroke="#3a6ea5" stroke-width="26"');
     }
   } else if (biome === 'ship') {
     rect(0, 0, SIZE, SIZE, '#2c4a63');
@@ -360,43 +449,43 @@ export function generateMapBackground(promptText, seed) {
       poly(`${wx},${wy} ${wx + 26},${wy + 8} ${wx},${wy + 16}`, 'rgba(200,225,245,0.5)');
     }
     // deck
-    rect(140, 120, 520, 560, '#8a6a3b', 'stroke="#4a3517" stroke-width="10"');
-    for (let y = 160; y < 680; y += 40) line(140, y, 660, y, 'rgba(60,40,15,0.4)', 2);
+    rect(SIZE / 2 - 260, SIZE * 0.15, 520, SIZE * 0.7, '#8a6a3b', 'stroke="#4a3517" stroke-width="10"');
+    for (let y = SIZE * 0.2; y < SIZE * 0.85; y += 40) line(SIZE / 2 - 260, y, SIZE / 2 + 260, y, 'rgba(60,40,15,0.4)', 2);
     // mast + sail
-    circle(400, 400, 18, '#5d4020');
-    line(400, 180, 400, 620, '#5d4020', 6);
-    poly(`${400},${210} ${400},${370} ${540},${290}`, '#e8ddc0');
-    poly(`${400},${430} ${400},${580} ${530},${500}`, '#ddd0b2');
+    circle(SIZE / 2, SIZE / 2, 18, '#5d4020');
+    line(SIZE / 2, SIZE * 0.225, SIZE / 2, SIZE * 0.775, '#5d4020', 6);
+    poly(`${SIZE / 2},${SIZE * 0.26} ${SIZE / 2},${SIZE * 0.46} ${SIZE / 2 + 140},${SIZE * 0.36}`, '#e8ddc0');
+    poly(`${SIZE / 2},${SIZE * 0.54} ${SIZE / 2},${SIZE * 0.72} ${SIZE / 2 + 130},${SIZE * 0.625}`, '#ddd0b2');
     // cannons + barrels + cargo
-    for (const cy of [220, 320, 500, 590]) {
-      rect(150, cy, 44, 20, '#3d3d3d');
-      rect(606, cy, 44, 20, '#3d3d3d');
+    for (const cy of [SIZE * 0.275, SIZE * 0.4, SIZE * 0.625, SIZE * 0.7375]) {
+      rect(SIZE / 2 - 250, cy, 44, 20, '#3d3d3d');
+      rect(SIZE / 2 + 206, cy, 44, 20, '#3d3d3d');
     }
-    barrel(240, 620);
-    barrel(560, 200);
-    crate(250, 200);
-    crate(555, 610);
+    barrel(SIZE * 0.3, SIZE * 0.775);
+    barrel(SIZE * 0.7, SIZE * 0.25);
+    crate(SIZE * 0.3125, SIZE * 0.25);
+    crate(SIZE * 0.694, SIZE * 0.7625);
   } else if (biome === 'mountain') {
     rect(0, 0, SIZE, SIZE, '#6f6a63');
     for (let i = 0; i < 30; i++) ellipse(cell() * CELL, cell() * CELL, ri(30, 90), ri(16, 40), 'rgba(0,0,0,0.10)');
     for (let i = 0; i < 7; i++) {
-      const cx = ri(1, 18) * CELL + 20;
-      const cy = ri(2, 15) * CELL + 20;
+      const cx = ri(1, Math.max(2, CELLS - 2)) * CELL + 20;
+      const cy = ri(2, Math.max(3, Math.floor(CELLS * 0.75))) * CELL + 20;
       const r = ri(70, 120);
       poly(`${cx},${cy - r} ${cx - r},${cy + r * 0.7} ${cx + r},${cy + r * 0.7}`, '#8d8578', 'stroke="#554e45" stroke-width="3"');
       poly(`${cx},${cy - r} ${cx - r * 0.38},${cy - r * 0.42} ${cx + r * 0.38},${cy - r * 0.42}`, '#eef3f6');
     }
     // switchback path
     let px = 0;
-    let py = 720;
+    let py = SIZE - 80;
     for (let i = 0; i < 6; i++) {
-      const nx = ri(1, 19) * CELL;
+      const nx = ri(1, Math.max(2, CELLS - 1)) * CELL;
       const ny = Math.max(80, py - ri(80, 160));
       line(px, py, nx, ny, '#9d8058', 16);
       px = nx;
       py = ny;
     }
-    for (let i = 0; i < 10; i++) pineSnow(cell() * CELL + 20, ri(14, 19) * CELL + 20);
+    for (let i = 0; i < 10; i++) pineSnow(cell() * CELL + 20, ri(Math.floor(CELLS * 0.7), CELLS - 1) * CELL + 20);
   }
 
   gridOverlay();

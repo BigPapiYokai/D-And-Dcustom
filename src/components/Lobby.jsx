@@ -4,7 +4,7 @@ export default function Lobby({
   name, setName, hostIp, setHostIp,
   connected, connecting, error, players, dmId, me, myRole, canPickDM,
   characters, selectedCharId, onChooseCharacter,
-  onHost, onJoinIp, onJoinLobby, onRole, onClearRole, onContinue, onLeave, isElectron,
+  onHost, onJoinIp, onJoinLobby, onRole, onClearRole, onContinue, onLeave, isElectron, onOpenSettings,
 }) {
   const [joinMode, setJoinMode] = useState(false);
 
@@ -45,6 +45,12 @@ export default function Lobby({
             Join
           </button>
         </div>
+
+        {onOpenSettings && (
+          <button className="dnd-btn secondary px-6" onClick={onOpenSettings}>
+            ⚙ Settings
+          </button>
+        )}
 
         {joinMode && (
           <div className="card w-full max-w-md p-6">
@@ -93,6 +99,11 @@ export default function Lobby({
           </p>
         </div>
         <div className="flex gap-3">
+          {onOpenSettings && (
+            <button className="dnd-btn secondary px-4" onClick={onOpenSettings}>
+              ⚙ Settings
+            </button>
+          )}
           <button className="dnd-btn secondary px-4" onClick={onLeave}>
             Disconnect
           </button>
